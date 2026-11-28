@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { STORE } from "../data/store";
 import { money } from "../lib/format";
+import { AdminDashboard } from "./AdminDashboard";
 import { listCheckouts, markHandled, type Checkout } from "../lib/checkouts";
 import { listMessages, markMessageRead, type Message } from "../lib/messages";
 import { addressLine, adminConfig, adminLogin, listOrders, markRead, type AdminStatus, type Order } from "../lib/orders";
@@ -355,38 +356,6 @@ function TrackingPanel({ status, items, onHandled, onRefresh }: { status: string
 
 // The store's private pages: /admin/orders (orders and messages) and /admin/checkouts (order tracking).
 // Only the Google accounts in ADMIN_EMAILS see anything; the sign-in is shared by both pages.
-// The first day of the dashboard's default range: 30 days back, as yyyy-mm-dd for the date field.
-const DASHBOARD_DAYS = 30;
-const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
-
-// The business at a glance: orders, revenue and messages since a chosen day.
-function Dashboard({ orders, messages, tracked }: { orders: Order[]; messages: Message[]; tracked: Tracked[] }) {
-  const { t } = useShop();
-  const a = t.admin;
-  const [from, setFrom] = useState(() => daysAgo(DASHBOARD_DAYS));
-  const since = (time: string) => time.slice(0, 10) >= from;
-  const recent = orders.filter((order) => since(order.createdAt));
-  const total = recent.reduce((sum, order) => sum + order.total, 0);
-  const unfinished = tracked.filter((item) => !DONE_STAGES.includes(item.stage) && since(item.time)).length;
-  const tiles: [string, string][] = [
-    [a.dashOrders, String(recent.length)],
-    [a.dashTotal, money(total)],
-    [a.dashAverage, money(recent.length ? Math.round(total / recent.length) : 0)],
-    [a.dashMessages, String(messages.filter((message) => since(message.createdAt)).length)],
-    [a.dashUnread, String(orders.filter((order) => !order.read).length)],
-    [a.dashUnfinished, String(unfinished)],
-  ];
-
-  return (
-    <>
-      <label className="admin-from">{a.dashFrom} <input type="date" value={from} max={daysAgo(0)} onChange={(event) => setFrom(event.target.value || daysAgo(DASHBOARD_DAYS))} /></label>
-      <dl className="admin-tiles">
-        {tiles.map(([label, value]) => <div key={label}><dd>{value}</dd><dt>{label}</dt></div>)}
-      </dl>
-    </>
-  );
-}
-
 type AdminPage = "dashboard" | "orders" | "checkouts";
 
 // Sign-in with the store's username and password, for when Google sign-in is not used.
@@ -553,7 +522,7 @@ export function AdminOrders({ page = "orders" }: { page?: AdminPage }) {
         </div>
       )}
 
-      {token && page === "dashboard" && (status === "ok" ? <Dashboard orders={orders} messages={messages} tracked={tracked} /> : <p className="muted">{status === "loading" ? a.messagesLoading : status === "not-allowed" ? a.notAllowed : a.error}</p>)}
+      {token && page === "dashboard" && (status === "ok" ? <AdminDashboard orders={orders} messages={messages} started={tracked.map((item) => ({ time: item.time, done: DONE_STAGES.includes(item.stage), handled: item.handled }))} /> : <p className="muted">{status === "loading" ? a.messagesLoading : status === "not-allowed" ? a.notAllowed : a.error}</p>)}
 
       {token && page === "checkouts" && <TrackingPanel status={trackedStatus} items={tracked} onHandled={onHandled} onRefresh={() => { load(); loadCheckouts(); }} />}
 

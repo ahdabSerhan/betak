@@ -114,7 +114,7 @@ then goes in Secret Manager (`--update-secrets UPAY_KEY=upay-key:latest`), never
 
 ### The store's orders page
 
-`/admin` is the dashboard (orders, revenue, average order and messages since a chosen day), with links to the pages below.
+`/admin` is the dashboard (`src/pages/AdminDashboard.tsx`): revenue, orders and average order against the previous period, checkout completion, a revenue chart, best-selling products, top cities, what is waiting, and the latest orders.
 
 `/admin/orders` lists the orders (newest first, up to 300) with WhatsApp, phone and email links, a "read"
 checkbox, search, an unread filter and export to Excel. It is linked from nowhere, never indexed, and the
