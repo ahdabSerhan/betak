@@ -173,6 +173,9 @@ gcloud run services update betak-website --region me-west1 --project $PROJECT \
 `ALERT_EMAIL_TO` sends the alerts to another address (default: the same Gmail). Without these settings the form
 works the same, with no email.
 
+The same Gmail also emails every new order as an order sheet (`server/order-sheet.mjs`): one copy to the store
+(`ORDER_EMAIL_TO`, default betakfurniture23@gmail.com) and one to the customer. The admin's **הצגה** button shows the same sheet.
+
 Local run without Google Cloud: `ORDERS_STORE=memory npm start` keeps orders in memory. To open the orders
 page locally, also set `ADMIN_TEST_TOKEN` and put the same value in the tab's `sessionStorage`
 (`betak.admin.token`); the production image ignores it.

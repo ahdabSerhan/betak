@@ -43,10 +43,10 @@ function smtpSession(socket) {
   };
 }
 
-// Sends one plain-text email; rejects when the server refuses it or does not answer in time.
-export async function sendAlert({ subject, text, replyTo }) {
+// Sends one email, plain text or an HTML page; rejects when the server refuses it or does not answer in time.
+// Without `to` it goes to the store's alert address.
+export async function sendAlert({ subject, text, html, replyTo, to = process.env.ALERT_EMAIL_TO || process.env.ALERT_EMAIL_USER }) {
   const user = process.env.ALERT_EMAIL_USER;
-  const to = process.env.ALERT_EMAIL_TO || user;
   const socket = connect({ host: SMTP_HOST, port: SMTP_PORT, servername: SMTP_HOST });
   socket.setTimeout(TIMEOUT_MS, () => socket.destroy(new Error("SMTP timed out")));
   const failed = new Promise((_, reject) => socket.on("error", reject));
@@ -66,13 +66,13 @@ export async function sendAlert({ subject, text, replyTo }) {
       `From: =?UTF-8?B?${base64("אתר ביתאק")}?= <${user}>`,
       `To: <${to}>`,
       ...(replyTo ? [`Reply-To: <${replyTo}>`] : []),
-      `Subject: =?UTF-8?B?${base64(subject)}?=`,
+      `Subject: =?UTF-8?B?${base64(oneLine(subject))}?=`,
       `Date: ${new Date().toUTCString()}`,
       "MIME-Version: 1.0",
-      "Content-Type: text/plain; charset=UTF-8",
+      `Content-Type: text/${html ? "html" : "plain"}; charset=UTF-8`,
       "Content-Transfer-Encoding: base64",
     ];
-    await smtp.send(`${headers.join("\r\n")}\r\n\r\n${wrap(base64(text))}\r\n.`, 250);
+    await smtp.send(`${headers.join("\r\n")}\r\n\r\n${wrap(base64(html ?? text))}\r\n.`, 250);
     await smtp.send("QUIT", 221);
   };
 

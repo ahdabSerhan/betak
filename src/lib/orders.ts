@@ -153,6 +153,12 @@ export async function importOrders(token: string, orders: OldOrder[]): Promise<{
   return data;
 }
 
+// The order sheet as an HTML page, the same one the emails carry.
+export async function orderSheet(token: string, id: string): Promise<string> {
+  const { data } = await adminFetch(`/api/admin/orders/${id}/sheet`, token).catch(() => ({ data: null }));
+  return data?.html ?? "";
+}
+
 export async function markRead(token: string, id: string, read: boolean): Promise<boolean> {
   const { status } = await adminFetch(`/api/admin/orders/${id}`, token, { method: "PATCH", body: JSON.stringify({ read }) }).catch(() => ({ status: "error" }));
   return status === "ok";

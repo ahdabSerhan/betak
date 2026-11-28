@@ -1,0 +1,91 @@
+// The order sheet: one page with the items, the totals, the customer's details and the payment.
+// The same page is emailed to the store and to the customer, and shown in the admin.
+
+const STORE_NAME = { he: "רהיטי ביתאק", en: "Betak Furniture" };
+// Old-site orders carry one line with no product, so they have no photo.
+const photoOf = (line, siteUrl) => (line.productId ? `${siteUrl}/img/p${line.productId}.webp` : "");
+
+const LABELS = {
+  he: {
+    number: "מספר ההזמנה", thanks: "תודה שהזמנת מאתרנו", items: "רשימת המוצרים בהזמנה", item: "תאור", price: "מחיר", quantity: "כמות", sum: "סה\"כ",
+    total: "סה\"כ לתשלום", time: "זמן ביצוע הזמנה", customer: "פרטי הלקוח", name: "שם הלקוח", phone: "טלפון", phone2: "נייד", email: "Email",
+    city: "עיר", street: "רחוב", entrance: "כניסה", floor: "קומה", apartment: "דירה", entryCode: "קוד כניסה", zip: "מיקוד", note: "הערות",
+    elevator: "יש מעלית?", yes: "כן", no: "לא", payment: "אמצעי תשלום", reference: "אסמכתא", installments: "תשלומים", oldStatus: "סטטוס",
+    pay: { phone: "הזמנה טלפונית", "old-card": "כרטיס אשראי", pending: "כרטיס אשראי: עוד לא שולם", reported: "כרטיס אשראי: שולם", failed: "כרטיס אשראי: התשלום נכשל", "amount-mismatch": "כרטיס אשראי: שולם סכום אחר" },
+    storeSubject: (order) => `הזמנה חדשה ${order.number}: ${order.name}`, customerSubject: (order) => `ההזמנה שלך ברהיטי ביתאק, מספר ${order.number}`,
+  },
+  en: {
+    number: "Order number", thanks: "Thank you for your order", items: "Items in the order", item: "Description", price: "Price", quantity: "Quantity", sum: "Total",
+    total: "Total to pay", time: "Ordered at", customer: "Customer details", name: "Name", phone: "Phone", phone2: "Other phone", email: "Email",
+    city: "City", street: "Street", entrance: "Entrance", floor: "Floor", apartment: "Apartment", entryCode: "Entry code", zip: "Postcode", note: "Notes",
+    elevator: "Lift?", yes: "Yes", no: "No", payment: "Payment", reference: "Reference", installments: "Instalments", oldStatus: "Status",
+    pay: { phone: "Phone order", "old-card": "Credit card", pending: "Credit card: not paid yet", reported: "Credit card: paid", failed: "Credit card: payment failed", "amount-mismatch": "Credit card: a different amount was paid" },
+    storeSubject: (order) => `New order ${order.number}: ${order.name}`, customerSubject: (order) => `Your Betak Furniture order, number ${order.number}`,
+  },
+};
+
+const escape = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
+const money = (amount) => `₪${Number(amount || 0).toLocaleString("en-US", { minimumFractionDigits: 2 })}`;
+const paymentKey = (order) => order.payment?.status ?? (order.source === "2all" && order.payWith === "card" ? "old-card" : "phone");
+
+const CELL = "padding:8px 10px;border-bottom:1px solid #e3e0da;vertical-align:top";
+const HEAD = `${CELL};background:#f5f3ef;font-size:13px;color:#555;white-space:nowrap`;
+
+// One row of the customer table; an empty value leaves the row out.
+const detail = (label, value) => (value ? `<tr><td style="${HEAD};width:110px">${escape(label)}</td><td style="${CELL}">${escape(value)}</td></tr>` : "");
+
+function itemRow(line, siteUrl) {
+  const photo = photoOf(line, siteUrl);
+  const image = photo ? `<img src="${escape(photo)}" alt="" width="72" height="72" style="border-radius:6px;object-fit:cover;display:block">` : "";
+  const small = [line.sku, line.design].filter(Boolean).map((part) => `<br><small style="color:#666">${escape(part)}</small>`).join("");
+  return `<tr><td style="${CELL};width:72px">${image}</td><td style="${CELL}">${escape(line.name)}${small}</td>`
+    + `<td style="${CELL}">${money(line.price)}</td><td style="${CELL}">${line.quantity}</td><td style="${CELL}">${money(line.price * line.quantity)}</td></tr>`;
+}
+
+// The whole sheet as an HTML page, in the order's language.
+export function orderSheet(order, siteUrl) {
+  const lang = order.lang === "en" ? "en" : "he";
+  const t = LABELS[lang];
+  const address = order.address ?? {};
+  const payment = order.payment;
+  const when = new Date(order.createdAt).toLocaleString(lang === "he" ? "he-IL" : "en-GB", { timeZone: "Asia/Jerusalem", dateStyle: "short", timeStyle: "medium" });
+  const paid = [
+    t.pay[paymentKey(order)] ?? t.pay.phone,
+    payment?.reference && `${t.reference}: ${payment.reference}`,
+    Number(payment?.payments) > 1 && `${t.installments}: ${payment.payments}`,
+    order.oldStatus && `${t.oldStatus}: ${order.oldStatus}`,
+  ].filter(Boolean).join(" · ");
+  return `<!doctype html><html lang="${lang}" dir="${lang === "he" ? "rtl" : "ltr"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(t.number)} ${order.number}</title></head>
+<body style="margin:0;padding:16px;background:#fff;color:#222;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5">
+<div style="max-width:640px;margin:0 auto">
+<h1 style="font-size:18px;text-align:center;margin:0 0 6px">${escape(t.number)} <span style="color:#c0392b">${order.number}</span></h1>
+<p style="text-align:center;font-weight:bold;margin:0 0 6px">${escape(t.thanks)} - ${escape(STORE_NAME[lang])}</p>
+<h2 style="font-size:16px;text-align:center;margin:14px 0 6px">${escape(t.items)}</h2>
+<table role="presentation" style="width:100%;border-collapse:collapse">
+<tr><td style="${HEAD}" colspan="2">${escape(t.item)}</td><td style="${HEAD}">${escape(t.price)}</td><td style="${HEAD}">${escape(t.quantity)}</td><td style="${HEAD}">${escape(t.sum)}</td></tr>
+${order.lines.map((line) => itemRow(line, siteUrl)).join("\n")}
+<tr><td style="${CELL};font-weight:bold" colspan="4">${escape(t.total)}</td><td style="${CELL};font-weight:bold">${money(order.total)}</td></tr>
+</table>
+<p style="margin:10px 0">${escape(t.time)}: ${escape(when)}</p>
+<h2 style="font-size:16px;text-align:center;margin:14px 0 6px">${escape(t.customer)}</h2>
+<table role="presentation" style="width:100%;border-collapse:collapse">
+${[
+    detail(t.name, order.name), detail(t.phone, order.phone), detail(t.phone2, order.phone2), detail(t.email, order.email),
+    detail(t.city, address.city), detail(t.street, [address.street, address.house].filter(Boolean).join(" ")), detail(t.entrance, address.entrance),
+    detail(t.floor, address.floor), detail(t.apartment, address.apartment), detail(t.entryCode, address.entryCode), detail(t.zip, address.zip),
+    detail(t.note, order.note), detail(t.elevator, order.elevator && (order.elevator === "yes" ? t.yes : t.no)), detail(t.payment, paid),
+  ].join("")}
+</table>
+</div></body></html>`;
+}
+
+// The two emails for a new order: one for the store (replies go to the customer) and one for the customer.
+export function orderMails(order, siteUrl, storeEmail) {
+  const html = orderSheet(order, siteUrl);
+  const t = LABELS[order.lang === "en" ? "en" : "he"];
+  const customer = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(order.email) ? order.email : "";
+  return [
+    { to: storeEmail, subject: LABELS.he.storeSubject(order), html, replyTo: customer },
+    ...(customer ? [{ to: customer, subject: t.customerSubject(order), html, replyTo: storeEmail }] : []),
+  ];
+}

@@ -7,6 +7,7 @@ import { listCheckouts, markHandled, type Checkout } from "../lib/checkouts";
 import { listMessages, markMessageRead, type Message } from "../lib/messages";
 import { addressLine, adminConfig, adminLogin, editOrder, importOrders, listOrders, markRead, type AdminStatus, type Order, type OrderEdit, type OrderLine } from "../lib/orders";
 import { parseOldOrders } from "../lib/oldOrders";
+import { AdminOrderSheet } from "./AdminOrderSheet";
 import { AdminOrderEdit } from "./AdminOrderEdit";
 import type { Text } from "../i18n/text";
 import { useShop } from "../state/ShopContext";
@@ -124,7 +125,7 @@ function OrderLines({ lines }: { lines: Omit<OrderLine, "size">[] }) {
   );
 }
 
-function OrderRow({ order, onRead, onEdit }: { order: Order; onRead: (order: Order, read: boolean) => void; onEdit: (order: Order) => void }) {
+function OrderRow({ order, onRead, onEdit, onView }: { order: Order; onRead: (order: Order, read: boolean) => void; onEdit: (order: Order) => void; onView: (order: Order) => void }) {
   const { t, lang } = useShop();
   const a = t.admin;
   return (
@@ -150,7 +151,10 @@ function OrderRow({ order, onRead, onEdit }: { order: Order; onRead: (order: Ord
       <td>
         <span className="price">{money(order.total)}</span>
         <PaymentCell order={order} />
-        <button type="button" className="btn ghost small" onClick={() => onEdit(order)}>{a.edit.open}</button>
+        <div className="order-actions">
+          <button type="button" className="btn small" onClick={() => onView(order)}>{a.sheet.open}</button>
+          <button type="button" className="btn ghost small" onClick={() => onEdit(order)}>{a.edit.open}</button>
+        </div>
       </td>
     </tr>
   );
@@ -418,6 +422,7 @@ export function AdminOrders({ page = "orders" }: { page?: AdminPage }) {
   const buttonRef = useRef<HTMLDivElement>(null);
   const [passwordLogin, setPasswordLogin] = useState(false);
   const [editing, setEditing] = useState<Order | null>(null);
+  const [viewing, setViewing] = useState<Order | null>(null);
   const [importNote, setImportNote] = useState("");
   const importRef = useRef<HTMLInputElement>(null);
 
@@ -571,6 +576,7 @@ export function AdminOrders({ page = "orders" }: { page?: AdminPage }) {
         </div>
       )}
 
+      {viewing && <AdminOrderSheet order={viewing} token={token} onClose={() => setViewing(null)} />}
       {editing && <AdminOrderEdit order={editing} onSave={(edit) => onSaveEdit(editing, edit)} onClose={() => setEditing(null)} />}
 
       {token && page === "orders" && view === "messages" && <MessagesPanel status={messagesStatus} messages={messages} onRead={onMessageRead} onRefresh={loadMessages} />}
@@ -600,7 +606,7 @@ export function AdminOrders({ page = "orders" }: { page?: AdminPage }) {
                   <tr><th scope="col">{a.read}</th><th scope="col">{a.number}</th><th scope="col">{a.date}</th><th scope="col">{a.customer}</th><th scope="col">{a.contact}</th><th scope="col">{a.items}</th><th scope="col">{a.total} / {a.payment}</th></tr>
                 </thead>
                 <tbody>
-                  {shown.map((order) => <OrderRow order={order} onRead={onRead} onEdit={setEditing} key={order.id} />)}
+                  {shown.map((order) => <OrderRow order={order} onRead={onRead} onEdit={setEditing} onView={setViewing} key={order.id} />)}
                 </tbody>
               </table>
             </div>

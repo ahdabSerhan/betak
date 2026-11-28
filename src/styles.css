@@ -1047,6 +1047,11 @@ html.a11y-grayscale { filter: grayscale(1); }
 .order-edit { grid-column: 1 / -1; display: grid; gap: 16px; padding: 24px; max-height: calc(100dvh - 32px); overflow-y: auto; }
 .sheet:has(> .order-edit) { grid-template-columns: minmax(0, 1fr); }
 .order-edit h2 { margin: 0; }
+.sheet:has(> .order-sheet) { grid-template-columns: minmax(0, 1fr); }
+.order-sheet { grid-column: 1 / -1; display: grid; gap: 12px; padding: 16px; }
+.order-sheet iframe { inline-size: 100%; block-size: min(70dvh, 760px); border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.order-sheet-actions, .order-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.order-actions { margin-block-start: 6px; }
 .order-edit fieldset { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
 .order-edit legend { font-weight: 700; padding-inline: 6px; }
 .order-edit label { display: grid; gap: 4px; font-size: 14px; color: var(--muted); }

@@ -11,6 +11,7 @@ import { cleanEdit, cleanImport, cleanOrder, createOrderStore, linePrice } from 
 import { cleanMessage, createMessageStore } from "./messages.mjs";
 import { cleanCheckout, createCheckoutStore, validCheckoutId } from "./checkouts.mjs";
 import { alertsEnabled, messageAlert, sendAlert } from "./mail.mjs";
+import { orderMails, orderSheet } from "./order-sheet.mjs";
 import { newPayment, paymentConfig, paymentsEnabled, paymentUrl, readReport } from "./upay.mjs";
 
 const PORT = Number(process.env.PORT ?? 8080);
@@ -108,6 +109,17 @@ function siteUrl(request) {
   return `${protocol}://${request.headers.host}`;
 }
 
+// Where the store reads its new orders.
+const ORDER_EMAIL_TO = process.env.ORDER_EMAIL_TO ?? "betakfurniture23@gmail.com";
+
+// Emails the order sheet to the store and to the customer. The order is already saved, so a failed email is only logged.
+async function mailOrder(order, request) {
+  if (!alertsEnabled()) return;
+  for (const mail of orderMails(order, siteUrl(request), ORDER_EMAIL_TO)) {
+    await sendAlert(mail).catch((error) => console.error("Order email failed:", error.message));
+  }
+}
+
 // A visitor sends an order from the cart; the answer carries its order number,
 // and for a card payment the address of UPay's payment page.
 async function handleNewOrder(request, response) {
@@ -121,6 +133,8 @@ async function handleNewOrder(request, response) {
     const saved = await orders.add(order);
     // The checkout became an order; its draft is kept, marked with the order number. The order is saved either way.
     if (validCheckoutId(input?.checkoutId)) await checkouts.markOrdered(input.checkoutId, saved.number).catch((error) => console.error("Draft not marked:", error.message));
+    // The emails go out before answering, since Cloud Run slows the CPU once a response is sent.
+    await mailOrder(saved, request);
     if (saved.payment) return sendJson(response, 201, { number: saved.number, payUrl: paymentUrl(saved, siteUrl(request)) });
     sendJson(response, 201, { number: saved.number });
   } catch (error) {
@@ -215,6 +229,12 @@ async function handleAdmin(request, response, pathname) {
       let added = 0;
       for (const order of incoming) if (await orders.addNumbered(order)) added++;
       return sendJson(response, 200, { added, existing: incoming.length - added });
+    }
+    // The order sheet, as the emails show it.
+    const sheet = pathname.match(/^\/api\/admin\/orders\/(\d+)\/sheet$/);
+    if (sheet && request.method === "GET") {
+      const order = await orders.get(sheet[1]);
+      return order ? sendJson(response, 200, { html: orderSheet(order, siteUrl(request)) }) : sendJson(response, 404, { error: "Not found" });
     }
     const match = pathname.match(/^\/api\/admin\/orders\/(\d+)$/);
     if (match && request.method === "PATCH") {
