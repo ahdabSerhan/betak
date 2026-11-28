@@ -4,7 +4,8 @@ import { money } from "../lib/format";
 import { AdminDashboard } from "./AdminDashboard";
 import { listCheckouts, markHandled, type Checkout } from "../lib/checkouts";
 import { listMessages, markMessageRead, type Message } from "../lib/messages";
-import { addressLine, adminConfig, adminLogin, editOrder, listOrders, markRead, type AdminStatus, type Order, type OrderEdit } from "../lib/orders";
+import { addressLine, adminConfig, adminLogin, editOrder, importOrders, listOrders, markRead, type AdminStatus, type Order, type OrderEdit } from "../lib/orders";
+import { parseOldOrders } from "../lib/oldOrders";
 import { AdminOrderEdit } from "./AdminOrderEdit";
 import type { Text } from "../i18n/text";
 import { useShop } from "../state/ShopContext";
@@ -68,7 +69,9 @@ const digits = (phone: string) => phone.replace(/\D/g, "");
 const whatsappNumber = (phone: string) => (digits(phone).startsWith("0") ? `972${digits(phone).slice(1)}` : digits(phone));
 
 // How an order is paid, in the store's words: a phone order, or the state of its card payment.
-const paymentLabel = (order: Order, statuses: Record<string, string>) => statuses[order.payment?.status ?? "phone"] ?? statuses.phone;
+// An old-site order paid by card has no UPay record, so it gets its own label.
+const paymentKey = (order: Order) => order.payment?.status ?? (order.source === "2all" && order.payWith === "card" ? "old-card" : "phone");
+const paymentLabel = (order: Order, statuses: Record<string, string>) => statuses[paymentKey(order)] ?? statuses.phone;
 
 function exportCsv(orders: Order[], headings: string[], a: Text["admin"], c: Text["checkout"]) {
   const cell = (value: string | number) => `"${String(value).replace(/"/g, '""')}"`;
@@ -94,6 +97,7 @@ function PaymentCell({ order }: { order: Order }) {
   return (
     <div className={`pay-state ${payment?.status ?? "phone"}`}>
       <b>{paymentLabel(order, a.payStatus)}</b>
+      {order.oldStatus && <small>{order.oldStatus}</small>}
       {payment && !payment.live && <small> ({a.test})</small>}
       {payment?.payments && Number(payment.payments) > 1 && <small>{a.installments(payment.payments)}</small>}
       {payment?.reference && <small>{a.reference}: <span dir="ltr">{payment.reference}</span></small>}
@@ -404,6 +408,8 @@ export function AdminOrders({ page = "orders" }: { page?: AdminPage }) {
   const buttonRef = useRef<HTMLDivElement>(null);
   const [passwordLogin, setPasswordLogin] = useState(false);
   const [editing, setEditing] = useState<Order | null>(null);
+  const [importNote, setImportNote] = useState("");
+  const importRef = useRef<HTMLInputElement>(null);
 
   const signIn = useCallback((next: string) => {
     keepToken(next);
@@ -436,6 +442,16 @@ export function AdminOrders({ page = "orders" }: { page?: AdminPage }) {
     setStatus(result.status);
     setOrders(result.orders);
   }, [token, signIn]);
+
+  // Reads the old site's export in the browser and sends only the cleaned orders.
+  const onImport = async (file: File | undefined) => {
+    if (!file) return;
+    const { orders: found, skipped } = parseOldOrders(await file.text());
+    const result = found.length > 0 ? await importOrders(token, found) : null;
+    setImportNote(result ? a.imported(result.added, result.existing, skipped) : a.importFailed);
+    if (importRef.current) importRef.current.value = "";
+    if (result) load();
+  };
 
   const loadMessages = useCallback(async () => {
     if (!token) return;
@@ -559,7 +575,10 @@ export function AdminOrders({ page = "orders" }: { page?: AdminPage }) {
             <label className="admin-check"><input type="checkbox" checked={unreadOnly} onChange={(event) => setUnreadOnly(event.target.checked)} /> {a.unreadOnly}</label>
             <button className="btn ghost small" onClick={load}>{a.refresh}</button>
             <button className="btn small" onClick={() => exportCsv(shown, headings, a, t.checkout)} disabled={shown.length === 0}>{a.export}</button>
+            <button className="btn ghost small" onClick={() => importRef.current?.click()}>{a.importOld}</button>
+            <input ref={importRef} type="file" accept=".xls,.html" hidden onChange={(event) => onImport(event.target.files?.[0])} />
           </div>
+          {importNote && <p role="status" className="muted">{importNote}</p>}
           <p role="status" className="muted">
             {status === "loading" ? a.loading : status === "not-allowed" ? a.notAllowed : status === "error" ? a.error : a.count(shown.length, orders.filter((order) => !order.read).length)}
           </p>

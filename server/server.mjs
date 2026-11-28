@@ -7,7 +7,7 @@ import { createServer } from "node:http";
 import { extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { adminConfig, checkAdmin, passwordSignIn } from "./admin-auth.mjs";
-import { cleanEdit, cleanOrder, createOrderStore, linePrice } from "./orders.mjs";
+import { cleanEdit, cleanImport, cleanOrder, createOrderStore, linePrice } from "./orders.mjs";
 import { cleanMessage, createMessageStore } from "./messages.mjs";
 import { cleanCheckout, createCheckoutStore, validCheckoutId } from "./checkouts.mjs";
 import { alertsEnabled, messageAlert, sendAlert } from "./mail.mjs";
@@ -190,6 +190,9 @@ async function handlePaymentReport(request, response, url) {
   }
 }
 
+// The most old orders one import may bring in.
+const MAX_IMPORT = 500;
+
 // The payment token is only for UPay's report, so the orders page never sees it.
 const withoutToken = (order) => (order.payment ? { ...order, payment: { ...order.payment, token: undefined } } : order);
 
@@ -207,6 +210,12 @@ async function handleAdmin(request, response, pathname) {
   if (access !== "ok") return sendJson(response, access === "signed-out" ? 401 : 403, { error: access });
   try {
     if (pathname === "/api/admin/orders" && request.method === "GET") return sendJson(response, 200, { orders: (await orders.list()).map(withoutToken) });
+    if (pathname === "/api/admin/orders/import" && request.method === "POST") {
+      const incoming = ((await readJson(request)).orders ?? []).slice(0, MAX_IMPORT).map(cleanImport).filter(Boolean);
+      let added = 0;
+      for (const order of incoming) if (await orders.addNumbered(order)) added++;
+      return sendJson(response, 200, { added, existing: incoming.length - added });
+    }
     const match = pathname.match(/^\/api\/admin\/orders\/(\d+)$/);
     if (match && request.method === "PATCH") {
       const input = await readJson(request);

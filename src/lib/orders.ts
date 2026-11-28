@@ -1,4 +1,5 @@
 import type { OrderSize } from "../state/ShopContext";
+import type { OldOrder } from "./oldOrders";
 // Orders: the cart sends one to the server, and the store's orders page reads them back.
 
 export interface OrderLine {
@@ -62,6 +63,8 @@ export interface Order extends Omit<NewOrder, "firstName" | "lastName" | "phone2
   elevator?: string;
   payWith?: PayWith;
   payment?: Payment;
+  // The status an order had in the old 2all admin; only imported orders have one.
+  oldStatus?: string;
   total: number;
   source: string;
   read: boolean;
@@ -142,6 +145,12 @@ export interface OrderEdit {
 export async function editOrder(token: string, id: string, edit: OrderEdit): Promise<(OrderEdit & { total: number }) | null> {
   const { data } = await adminFetch(`/api/admin/orders/${id}`, token, { method: "PATCH", body: JSON.stringify({ edit }) }).catch(() => ({ data: null }));
   return data?.order ?? null;
+}
+
+// Loads orders from the old site into the store; ones already there are left alone.
+export async function importOrders(token: string, orders: OldOrder[]): Promise<{ added: number; existing: number } | null> {
+  const { data } = await adminFetch("/api/admin/orders/import", token, { method: "POST", body: JSON.stringify({ orders }) }).catch(() => ({ data: null }));
+  return data;
 }
 
 export async function markRead(token: string, id: string, read: boolean): Promise<boolean> {

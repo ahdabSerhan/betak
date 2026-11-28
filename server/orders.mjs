@@ -88,6 +88,29 @@ export function cleanEdit(input) {
   };
 }
 
+// An order from the old 2all site, as the admin's import sends it; null when it cannot be kept.
+// Old numbers are below the new site's first number, so the two never meet.
+const OLD_ITEM_NAME = "הזמנה מהאתר הישן";
+export function cleanImport(input) {
+  const number = Number(input?.number);
+  const createdAt = new Date(input?.createdAt);
+  const name = text(input?.name, 80);
+  const total = Math.max(0, Math.round(Number(input?.total) || 0));
+  if (!Number.isInteger(number) || number < 1 || number >= FIRST_ORDER_NUMBER || Number.isNaN(createdAt.getTime()) || name.length < 2) return null;
+  const address = { ...Object.fromEntries(Object.keys(ADDRESS_FIELDS).map((key) => [key, ""])), street: text(input?.street, 80), house: text(input?.house, 10), city: text(input?.city, 60) };
+  return {
+    number, createdAt, name, address, total,
+    phone: text(input?.phone, 30),
+    email: text(input?.email, 120),
+    note: text(input?.note, 1000),
+    payWith: input?.payWith === "card" ? "card" : "phone",
+    oldStatus: text(input?.oldStatus, 80),
+    // The old export has no item list, so one line carries the whole amount.
+    lines: [{ productId: 0, name: OLD_ITEM_NAME, sku: "", design: "", quantity: 1, price: total }],
+    lang: "he", source: "2all", read: true,
+  };
+}
+
 // --- Firestore values <-> plain values ----------------------------------------------------------
 
 function toValue(value) {
@@ -164,6 +187,17 @@ function firestoreStore(cloud) {
       }
     },
 
+    // Writes an order under its own number; false when that number is already taken.
+    async addNumbered(order) {
+      try {
+        await call(`/orders/${order.number}?currentDocument.exists=false`, { method: "PATCH", body: { fields: toFields(order) } });
+        return true;
+      } catch (error) {
+        if (error.status === 409) return false;
+        throw error;
+      }
+    },
+
     async list() {
       const rows = await call(":runQuery", {
         method: "POST",
@@ -203,6 +237,12 @@ function memoryStore() {
       saved.id = String(saved.number);
       orders.unshift(saved);
       return saved;
+    },
+    async addNumbered(order) {
+      if (orders.some((item) => item.number === order.number)) return false;
+      orders.push({ ...order, id: String(order.number), createdAt: order.createdAt.toISOString() });
+      orders.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      return true;
     },
     async list() {
       return orders.slice(0, LIST_LIMIT);
