@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { productById } from "../data/catalog";
 import { STORE } from "../data/store";
 import { money } from "../lib/format";
 import { AdminDashboard } from "./AdminDashboard";
 import { listCheckouts, markHandled, type Checkout } from "../lib/checkouts";
 import { listMessages, markMessageRead, type Message } from "../lib/messages";
-import { addressLine, adminConfig, adminLogin, editOrder, importOrders, listOrders, markRead, type AdminStatus, type Order, type OrderEdit } from "../lib/orders";
+import { addressLine, adminConfig, adminLogin, editOrder, importOrders, listOrders, markRead, type AdminStatus, type Order, type OrderEdit, type OrderLine } from "../lib/orders";
 import { parseOldOrders } from "../lib/oldOrders";
 import { AdminOrderEdit } from "./AdminOrderEdit";
 import type { Text } from "../i18n/text";
@@ -106,6 +107,23 @@ function PaymentCell({ order }: { order: Order }) {
   );
 }
 
+// The items of an order, each with the product's photo when the catalog still has it.
+function OrderLines({ lines }: { lines: Omit<OrderLine, "size">[] }) {
+  return (
+    <ul className="order-lines">
+      {lines.map((line, index) => {
+        const photo = productById(line.productId)?.image;
+        return (
+          <li key={index}>
+            {photo && <img src={photo} alt="" width={56} height={56} loading="lazy" />}
+            <span>{line.name}{line.sku && ` (${line.sku})`} ×{line.quantity}{line.design && <small className="muted"> {line.design}</small>}</span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 function OrderRow({ order, onRead, onEdit }: { order: Order; onRead: (order: Order, read: boolean) => void; onEdit: (order: Order) => void }) {
   const { t, lang } = useShop();
   const a = t.admin;
@@ -127,11 +145,7 @@ function OrderRow({ order, onRead, onEdit }: { order: Order; onRead: (order: Ord
         {order.note && <p className="order-note"><b>{a.note}:</b> {order.note}</p>}
       </td>
       <td>
-        <ul className="order-lines">
-          {order.lines.map((line, index) => (
-            <li key={index}>{line.name}{line.sku && ` (${line.sku})`} ×{line.quantity}{line.design && <small className="muted"> {line.design}</small>}</li>
-          ))}
-        </ul>
+        <OrderLines lines={order.lines} />
       </td>
       <td>
         <span className="price">{money(order.total)}</span>
@@ -226,7 +240,7 @@ interface Tracked {
   phone: string;
   email: string;
   city: string;
-  lines: { name: string; sku: string; design: string; quantity: number }[];
+  lines: Omit<OrderLine, "size">[];
   total: number;
   handled: boolean;
   number?: number;
@@ -287,11 +301,7 @@ function TrackedRow({ item, onHandled }: { item: Tracked; onHandled: (item: Trac
         </div>
       </td>
       <td>
-        <ul className="order-lines">
-          {item.lines.map((line, index) => (
-            <li key={index}>{line.name}{line.sku && ` (${line.sku})`} ×{line.quantity}{line.design && <small className="muted"> {line.design}</small>}</li>
-          ))}
-        </ul>
+        <OrderLines lines={item.lines} />
       </td>
       <td><span className="price">{money(item.total)}</span></td>
     </tr>

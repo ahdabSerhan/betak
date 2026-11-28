@@ -951,7 +951,9 @@ html.a11y-grayscale { filter: grayscale(1); }
 .contact-links { display: flex; flex-wrap: wrap; gap: 6px 12px; }
 .contact-links a { white-space: nowrap; }
 .order-note { margin: 6px 0 0; max-width: 32ch; }
-.order-lines { margin: 0; padding-inline-start: 18px; min-width: 220px; }
+.order-lines { margin: 0; padding: 0; list-style: none; min-width: 220px; display: grid; gap: 8px; }
+.order-lines li { display: flex; align-items: center; gap: 10px; }
+.order-lines img { flex: none; object-fit: cover; border-radius: 8px; background: #f3f1ed; }
 .order-lines small { display: block; }
 .pay-state { display: grid; gap: 2px; margin-block-start: 6px; min-width: 160px; }
 .pay-state.reported b { color: var(--whatsapp); }
