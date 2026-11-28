@@ -64,6 +64,30 @@ export function cleanOrder(input, priceOf) {
   };
 }
 
+// What the store may change in an order from the admin page; the total is worked out again from the lines.
+const EDIT_FIELDS = ["name", "phone", "phone2", "email", "note", "address", "lines", "total"];
+export function cleanEdit(input) {
+  const name = text(input?.name, 80);
+  const phone = text(input?.phone, 30);
+  const lines = (Array.isArray(input?.lines) ? input.lines : []).slice(0, 50).map((line) => ({
+    productId: Number.isInteger(line?.productId) ? line.productId : 0,
+    name: text(line?.name, 200),
+    sku: text(line?.sku, 40),
+    design: text(line?.design, 500),
+    quantity: Math.min(99, Math.max(1, Math.trunc(Number(line?.quantity) || 1))),
+    price: Math.max(0, Math.round(Number(line?.price) || 0)),
+  })).filter((line) => line.name);
+  if (name.length < 2 || phone.replace(/\D/g, "").length < 9 || lines.length === 0) return null;
+  return {
+    name, phone, lines,
+    phone2: text(input?.phone2, 30),
+    email: text(input?.email, 120),
+    note: text(input?.note, 1000),
+    address: Object.fromEntries(Object.entries(ADDRESS_FIELDS).map(([key, max]) => [key, text(input?.address?.[key], max)])),
+    total: lines.reduce((sum, line) => sum + line.price * line.quantity, 0),
+  };
+}
+
 // --- Firestore values <-> plain values ----------------------------------------------------------
 
 function toValue(value) {
@@ -161,6 +185,12 @@ function firestoreStore(cloud) {
     async setRead(id, read) {
       await call(`/orders/${encodeURIComponent(id)}?updateMask.fieldPaths=read&currentDocument.exists=true`, { method: "PATCH", body: { fields: toFields({ read }) } });
     },
+
+    // Only the edited fields are written, so the payment and the dates stay as they were.
+    async update(id, changes) {
+      const mask = EDIT_FIELDS.map((field) => `updateMask.fieldPaths=${field}`).join("&");
+      await call(`/orders/${encodeURIComponent(id)}?${mask}&currentDocument.exists=true`, { method: "PATCH", body: { fields: toFields(changes) } });
+    },
   };
 }
 
@@ -187,6 +217,10 @@ function memoryStore() {
     async setRead(id, read) {
       const order = orders.find((item) => item.id === id);
       if (order) order.read = read;
+    },
+    async update(id, changes) {
+      const order = orders.find((item) => item.id === id);
+      if (order) Object.assign(order, changes);
     },
   };
 }

@@ -127,6 +127,23 @@ export async function listOrders(token: string): Promise<{ status: AdminStatus; 
   return { status, orders: data?.orders ?? [] };
 }
 
+// What the store can change in an order from the admin page.
+export interface OrderEdit {
+  name: string;
+  phone: string;
+  phone2: string;
+  email: string;
+  note: string;
+  address: Address;
+  lines: OrderLine[];
+}
+
+// Saves the store's changes to an order; returns the saved fields (with the new total), or null when it failed.
+export async function editOrder(token: string, id: string, edit: OrderEdit): Promise<(OrderEdit & { total: number }) | null> {
+  const { data } = await adminFetch(`/api/admin/orders/${id}`, token, { method: "PATCH", body: JSON.stringify({ edit }) }).catch(() => ({ data: null }));
+  return data?.order ?? null;
+}
+
 export async function markRead(token: string, id: string, read: boolean): Promise<boolean> {
   const { status } = await adminFetch(`/api/admin/orders/${id}`, token, { method: "PATCH", body: JSON.stringify({ read }) }).catch(() => ({ status: "error" }));
   return status === "ok";

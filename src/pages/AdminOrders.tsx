@@ -4,7 +4,8 @@ import { money } from "../lib/format";
 import { AdminDashboard } from "./AdminDashboard";
 import { listCheckouts, markHandled, type Checkout } from "../lib/checkouts";
 import { listMessages, markMessageRead, type Message } from "../lib/messages";
-import { addressLine, adminConfig, adminLogin, listOrders, markRead, type AdminStatus, type Order } from "../lib/orders";
+import { addressLine, adminConfig, adminLogin, editOrder, listOrders, markRead, type AdminStatus, type Order, type OrderEdit } from "../lib/orders";
+import { AdminOrderEdit } from "./AdminOrderEdit";
 import type { Text } from "../i18n/text";
 import { useShop } from "../state/ShopContext";
 
@@ -101,7 +102,7 @@ function PaymentCell({ order }: { order: Order }) {
   );
 }
 
-function OrderRow({ order, onRead }: { order: Order; onRead: (order: Order, read: boolean) => void }) {
+function OrderRow({ order, onRead, onEdit }: { order: Order; onRead: (order: Order, read: boolean) => void; onEdit: (order: Order) => void }) {
   const { t, lang } = useShop();
   const a = t.admin;
   return (
@@ -131,6 +132,7 @@ function OrderRow({ order, onRead }: { order: Order; onRead: (order: Order, read
       <td>
         <span className="price">{money(order.total)}</span>
         <PaymentCell order={order} />
+        <button type="button" className="btn ghost small" onClick={() => onEdit(order)}>{a.edit.open}</button>
       </td>
     </tr>
   );
@@ -401,6 +403,7 @@ export function AdminOrders({ page = "orders" }: { page?: AdminPage }) {
   const [messagesStatus, setMessagesStatus] = useState<AdminStatus | "loading">("loading");
   const buttonRef = useRef<HTMLDivElement>(null);
   const [passwordLogin, setPasswordLogin] = useState(false);
+  const [editing, setEditing] = useState<Order | null>(null);
 
   const signIn = useCallback((next: string) => {
     keepToken(next);
@@ -479,6 +482,13 @@ export function AdminOrders({ page = "orders" }: { page?: AdminPage }) {
     if (!(await markRead(token, order.id, read))) load();
   };
 
+  // Saves the store's changes to an order and shows them in the list.
+  const onSaveEdit = async (order: Order, edit: OrderEdit) => {
+    const saved = await editOrder(token, order.id, edit);
+    if (saved) setOrders((current) => current.map((item) => (item.id === order.id ? { ...item, ...saved } : item)));
+    return Boolean(saved);
+  };
+
   const signOut = () => {
     window.google?.accounts.id.disableAutoSelect();
     signIn("");
@@ -535,6 +545,8 @@ export function AdminOrders({ page = "orders" }: { page?: AdminPage }) {
         </div>
       )}
 
+      {editing && <AdminOrderEdit order={editing} onSave={(edit) => onSaveEdit(editing, edit)} onClose={() => setEditing(null)} />}
+
       {token && page === "orders" && view === "messages" && <MessagesPanel status={messagesStatus} messages={messages} onRead={onMessageRead} onRefresh={loadMessages} />}
 
       {token && page === "orders" && view === "orders" && (
@@ -559,7 +571,7 @@ export function AdminOrders({ page = "orders" }: { page?: AdminPage }) {
                   <tr><th scope="col">{a.read}</th><th scope="col">{a.number}</th><th scope="col">{a.date}</th><th scope="col">{a.customer}</th><th scope="col">{a.contact}</th><th scope="col">{a.items}</th><th scope="col">{a.total} / {a.payment}</th></tr>
                 </thead>
                 <tbody>
-                  {shown.map((order) => <OrderRow order={order} onRead={onRead} key={order.id} />)}
+                  {shown.map((order) => <OrderRow order={order} onRead={onRead} onEdit={setEditing} key={order.id} />)}
                 </tbody>
               </table>
             </div>

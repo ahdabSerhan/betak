@@ -7,7 +7,7 @@ import { createServer } from "node:http";
 import { extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { adminConfig, checkAdmin, passwordSignIn } from "./admin-auth.mjs";
-import { cleanOrder, createOrderStore, linePrice } from "./orders.mjs";
+import { cleanEdit, cleanOrder, createOrderStore, linePrice } from "./orders.mjs";
 import { cleanMessage, createMessageStore } from "./messages.mjs";
 import { cleanCheckout, createCheckoutStore, validCheckoutId } from "./checkouts.mjs";
 import { alertsEnabled, messageAlert, sendAlert } from "./mail.mjs";
@@ -209,7 +209,15 @@ async function handleAdmin(request, response, pathname) {
     if (pathname === "/api/admin/orders" && request.method === "GET") return sendJson(response, 200, { orders: (await orders.list()).map(withoutToken) });
     const match = pathname.match(/^\/api\/admin\/orders\/(\d+)$/);
     if (match && request.method === "PATCH") {
-      await orders.setRead(match[1], Boolean((await readJson(request)).read));
+      const input = await readJson(request);
+      // { read } marks the order; { edit } changes its details and items.
+      if (!input.edit) await orders.setRead(match[1], Boolean(input.read));
+      else {
+        const changes = cleanEdit(input.edit);
+        if (!changes) return sendJson(response, 400, { error: "edit" });
+        await orders.update(match[1], changes);
+        return sendJson(response, 200, { ok: true, order: changes });
+      }
       return sendJson(response, 200, { ok: true });
     }
     if (pathname === "/api/admin/messages" && request.method === "GET") return sendJson(response, 200, { messages: await messages.list() });

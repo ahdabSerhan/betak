@@ -1041,3 +1041,17 @@ html.a11y-grayscale { filter: grayscale(1); }
 .admin-login label { display: grid; gap: 4px; font-weight: 600; }
 .admin-login input { font: inherit; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
 .admin-login-error { margin: 0; color: #a3221b; font-weight: 600; }
+/* Admin: editing an order. */
+.order-edit { grid-column: 1 / -1; display: grid; gap: 16px; padding: 24px; max-height: calc(100dvh - 32px); overflow-y: auto; }
+.sheet:has(> .order-edit) { grid-template-columns: minmax(0, 1fr); }
+.order-edit h2 { margin: 0; }
+.order-edit fieldset { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
+.order-edit legend { font-weight: 700; padding-inline: 6px; }
+.order-edit label { display: grid; gap: 4px; font-size: 14px; color: var(--muted); }
+.order-edit input, .order-edit textarea { font: inherit; color: var(--ink); padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; min-width: 0; width: 100%; }
+.order-edit-lines { grid-template-columns: 1fr !important; }
+.order-edit-line { display: grid; grid-template-columns: minmax(0, 1fr) 80px 110px auto; gap: 8px; align-items: end; }
+.order-edit-lines > .btn { justify-self: start; }
+.order-edit footer { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.order-edit footer b { margin-inline-end: auto; font-size: 18px; }
+@media (max-width: 640px) { .order-edit-line { grid-template-columns: 1fr 1fr auto; } .order-edit-line .grow { grid-column: 1 / -1; } }
