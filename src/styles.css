@@ -1256,7 +1256,9 @@ body:has(.find) .agent-dock { display: none; }
 .film-card .price { margin: 2px 0 8px; }
 .film-card .btn { padding: 7px 18px; font-size: 14px; border-radius: 999px; }
 .film-card-close { position: absolute; inset-block-start: 4px; inset-inline-end: 6px; width: 28px; height: 28px; border: 0; background: none; font-size: 20px; line-height: 1; color: var(--muted); cursor: pointer; }
-.film-bars { position: absolute; inset-block-end: 30px; inset-inline-start: max(20px, calc((100% - var(--wrap)) / 2 + 20px)); display: flex; align-items: center; gap: 8px; }
+/* Centred, so the floating help button in the corner never covers the pause button. */
+.film-bars { position: absolute; inset-block-end: 30px; inset-inline: 0; display: flex; justify-content: center; align-items: center; gap: 8px; pointer-events: none; }
+.film-bars button { pointer-events: auto; }
 .film-pause { width: 30px; height: 30px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .6); background: rgba(20, 12, 6, .35); color: #fff; font-size: 10px; cursor: pointer; }
 /* The bar is thin, but its padding gives a 24px target to press. */
 .film-bar { width: 44px; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; position: relative; }
