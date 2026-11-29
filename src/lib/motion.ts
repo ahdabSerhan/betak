@@ -63,12 +63,10 @@ export function keepWheel(event: WheelEvent) {
   (event as WheelEvent & { lenisStopPropagation?: boolean }).lenisStopPropagation = true;
 }
 
-// The sticky site header covers this much of the top of the page.
-const HEADER_ROOM = 150;
-
 // Scrolls smoothly to a part of the page (at once when the visitor asked for less motion).
+// The element's own scroll-margin-top keeps it clear of the sticky header.
 export function scrollToElement(element: Element | null) {
   if (!element) return;
-  if (lenis) lenis.scrollTo(element as HTMLElement, { offset: -HEADER_ROOM });
+  if (lenis) lenis.scrollTo(element as HTMLElement);
   else element.scrollIntoView({ behavior: calm() ? "auto" : "smooth" });
 }
