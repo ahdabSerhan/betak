@@ -3,29 +3,29 @@ import { gsap } from "gsap";
 import { CATEGORIES, type CategoryId } from "../data/catalog";
 import { asset } from "../lib/asset";
 import { calm } from "../lib/motion";
-import { href } from "../lib/routes";
 import { useShop } from "../state/ShopContext";
 
+export type SceneTarget = CategoryId | "designer";
+
 // The scenes of the home page header: real photos of the store's rooms, each leading to a collection or to the room designer.
-const SCENES: { photo: string; to: CategoryId | "designer" }[] = [
+const SCENES: { photo: string; to: SceneTarget }[] = [
   { photo: "img/hero1.webp", to: "sofas" },
   { photo: "img/banner_beds.webp", to: "beds" },
   { photo: "img/hero2.webp", to: "designer" },
   { photo: "img/banner_sideboards.webp", to: "sideboards" },
 ];
-const SCENE_MS = 3800;
-// The curtain hangs from the lamp above the header and swings between these angles (180 is straight down).
-const SWING = { right: 78, left: 282, seconds: 1.5 };
-// Half the curtain's width as an angle: the next scene shows from the curtain's trailing edge.
-const CURTAIN_HALF_ANGLE = 9;
+const SCENE_MS = 5200;
+const WIPE_SECONDS = 1.3;
+// The wipe's edge travels from before the frame to past it, so its soft band fully leaves the photo.
+const WIPE = { from: -20, to: 125 };
 
-// A cinematic header: each scene zooms in slowly, then a curtain swings across like a pendulum and uncovers the next one.
-export function HeroReel() {
+// A cinematic header: each scene pushes in slowly, then the next one is wiped in across it with a soft edge.
+// onScene tells the page which scene is showing, so its text can lead to the right place.
+export function HeroReel({ onScene }: { onScene: (to: SceneTarget) => void }) {
   const { t, lang } = useShop();
   const reel = useRef<HTMLDivElement>(null);
-  const swings = useRef(0);
   const [scene, setScene] = useState(0);
-  // The scene the curtain is uncovering, or null between swings.
+  // The scene being wiped in, or null between changes.
   const [next, setNext] = useState<number | null>(null);
   // The reel plays by itself unless the visitor asked for less motion or paused it.
   const [playing, setPlaying] = useState(() => !calm());
@@ -33,27 +33,23 @@ export function HeroReel() {
   const show = useCallback((index: number) => {
     const host = reel.current;
     if (!host || index === scene || next !== null) return;
+    onScene(SCENES[index].to);
     // With less motion the scene simply changes.
     if (calm()) return setScene(index);
-    // Each swing goes the other way, like a pendulum.
-    const toLeft = swings.current++ % 2 === 0;
-    const angle = { value: toLeft ? SWING.right : SWING.left };
-    host.classList.toggle("back", !toLeft);
+    const edge = { value: WIPE.from };
+    host.style.setProperty("--edge", `${edge.value}%`);
     setNext(index);
-    gsap.to(angle, {
-      value: toLeft ? SWING.left : SWING.right,
-      duration: SWING.seconds,
-      ease: "sine.inOut",
-      onUpdate: () => {
-        host.style.setProperty("--curtain", `${angle.value - 180}deg`);
-        host.style.setProperty("--edge", `${angle.value + (toLeft ? -CURTAIN_HALF_ANGLE : CURTAIN_HALF_ANGLE)}deg`);
-      },
+    gsap.to(edge, {
+      value: WIPE.to,
+      duration: WIPE_SECONDS,
+      ease: "power2.inOut",
+      onUpdate: () => host.style.setProperty("--edge", `${edge.value}%`),
       onComplete: () => {
         setScene(index);
         setNext(null);
       },
     });
-  }, [scene, next]);
+  }, [scene, next, onScene]);
 
   useEffect(() => {
     if (!playing || next !== null) return;
@@ -62,21 +58,18 @@ export function HeroReel() {
     return () => window.clearTimeout(timer);
   }, [playing, scene, next, show]);
 
-  const nameOf = (to: CategoryId | "designer") => (to === "designer" ? t.tryDesigner : CATEGORIES.find((item) => item.id === to)![lang]);
-  const current = SCENES[next ?? scene];
+  const nameOf = (to: SceneTarget) => (to === "designer" ? t.tryDesigner : CATEGORIES.find((item) => item.id === to)![lang]);
+  const active = next ?? scene;
 
   return (
-    <div className={`reel ${next !== null ? "swinging" : ""}`} ref={reel}>
+    <div className="reel" ref={reel}>
       {SCENES.map(({ photo }, index) => (
         <img className={`reel-scene ${index === scene ? "on" : index === next ? "in" : ""}`} src={asset(photo)} alt="" loading={index === 0 ? "eager" : "lazy"} key={photo} />
       ))}
-      <span className="reel-curtain" aria-hidden="true" />
-      <span className="reel-lamp" aria-hidden="true" />
       <div className="reel-bar">
-        <a className="reel-link" href={href(current.to)}>{nameOf(current.to)} {lang === "he" ? "←" : "→"}</a>
-        <div className="reel-dots" role="group" aria-label={t.collections}>
+        <div className="reel-steps" role="group" aria-label={t.collections}>
           {SCENES.map(({ to }, index) => (
-            <button type="button" aria-pressed={index === (next ?? scene)} aria-label={nameOf(to)} onClick={() => show(index)} key={to} />
+            <button type="button" className={index === active && playing ? "filling" : ""} aria-pressed={index === active} aria-label={nameOf(to)} onClick={() => show(index)} key={to}><i /></button>
           ))}
         </div>
         <button type="button" className="reel-pause" aria-label={playing ? t.reelPause : t.reelPlay} onClick={() => setPlaying(!playing)}>{playing ? "❚❚" : "▶"}</button>

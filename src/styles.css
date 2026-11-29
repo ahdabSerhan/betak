@@ -412,31 +412,48 @@ header.site { background: rgba(255, 255, 255, .82); backdrop-filter: blur(14px) 
 .showroom-still { object-fit: cover; opacity: .35; }
 .showroom-canvas canvas { display: block; animation: fade 1.2s ease both; }
 .showroom::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(rgba(29, 22, 18, .78), transparent 34%, transparent 62%, rgba(29, 22, 18, .82)); }
-/* The header reel: stacked scenes that zoom in slowly; a curtain hanging from the lamp swings across and uncovers the next one. */
-.reel { --pivot: -7%; --curtain: -102deg; --edge: 69deg; }
+/* The header reel: stacked scenes that push in slowly; the next one is wiped in across the frame with a soft edge. */
+.reel { --edge: -20%; --wipe: 100deg; }
+[dir="rtl"] .reel { --wipe: 260deg; }
 .reel, .reel-scene { position: absolute; inset: 0; width: 100%; height: 100%; }
 .reel-scene { object-fit: cover; visibility: hidden; }
-/* The shown scene and the one being uncovered share one animation, so the zoom never restarts between them. */
+/* The shown scene and the one being wiped in share one animation, so the push-in never restarts between them. */
 .reel-scene.on, .reel-scene.in { visibility: visible; animation: reel-zoom 9s cubic-bezier(.2, .6, .3, 1) both; }
-.reel-scene.in { z-index: 1; -webkit-mask-image: conic-gradient(from 0deg at 50% var(--pivot), #000 var(--edge), transparent var(--edge)); mask-image: conic-gradient(from 0deg at 50% var(--pivot), #000 var(--edge), transparent var(--edge)); }
-.reel.back .reel-scene.in { -webkit-mask-image: conic-gradient(from 0deg at 50% var(--pivot), transparent var(--edge), #000 var(--edge)); mask-image: conic-gradient(from 0deg at 50% var(--pivot), transparent var(--edge), #000 var(--edge)); }
-/* The curtain: narrow at the lamp, wide at the floor, turning around the lamp like a pendulum. */
-.reel-curtain { position: absolute; z-index: 2; top: var(--pivot); left: 50%; width: 62vmax; height: 190vmax; margin-left: -31vmax; pointer-events: none; visibility: hidden; transform-origin: 50% 0; transform: rotate(var(--curtain)); clip-path: polygon(44% 0, 56% 0, 100% 100%, 0 100%); background: linear-gradient(90deg, rgba(74, 44, 26, 0), #6b3f22 16%, #3a2114 38%, #24130b 50%, #3a2114 62%, #6b3f22 84%, rgba(74, 44, 26, 0)); filter: blur(5px); }
-.reel.swinging .reel-curtain { visibility: visible; }
-.reel-lamp { position: absolute; z-index: 2; top: 0; left: 50%; width: clamp(180px, 26vw, 360px); aspect-ratio: 1; translate: -50% -62%; border-radius: 50%; pointer-events: none; background: radial-gradient(closest-side, transparent 62%, #8a5a24 64%, #e7bd72 74%, #f6dfa8 80%, #c58f3f 90%, #7a4d1e 98%, transparent 100%); filter: drop-shadow(0 10px 22px rgba(0, 0, 0, .45)); }
-.reel-bar { position: absolute; z-index: 3; inset-block-end: 178px; inset-inline: 20px; display: flex; align-items: center; justify-content: center; gap: 14px; }
-.reel-link { color: var(--cream); font-weight: 700; text-decoration: none; padding: 7px 16px; border-radius: 999px; background: rgba(29, 22, 18, .6); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px solid rgba(255, 255, 255, .25); }
-.reel-dots { display: flex; gap: 2px; direction: ltr; }
-.reel-dots button { width: 24px; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; display: grid; place-items: center; }
-.reel-dots button::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: rgba(255, 255, 255, .55); transition: transform .3s, background .3s; }
-.reel-dots button[aria-pressed="true"]::before { background: #e3b85c; transform: scale(1.35); }
-.reel-pause { width: 32px; height: 32px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .35); background: rgba(29, 22, 18, .6); color: var(--cream); font-size: 11px; cursor: pointer; }
-/* On phones the lamp is smaller and the headline starts under it. */
-@media (max-width: 760px) { .reel-lamp { width: 150px; translate: -50% -68%; } .showroom:has(.reel) .showroom-copy { inset-block-start: 66px; } }
-@keyframes reel-zoom { from { transform: scale(1.02); } to { transform: scale(1.2) translateY(-1.5%); } }
-@media (prefers-reduced-motion: reduce) { .reel-scene.on, .reel-scene.in { animation: none; } }
-/* The header's button to the showroom; the copy around it lets clicks through to the scene. */
-.showroom-jump { pointer-events: auto; margin-block-start: 6px; }
+.reel-scene.in { z-index: 1; -webkit-mask-image: linear-gradient(var(--wipe), #000 calc(var(--edge) - 18%), transparent var(--edge)); mask-image: linear-gradient(var(--wipe), #000 calc(var(--edge) - 18%), transparent var(--edge)); }
+/* Thin progress lines, one per scene, along the bottom edge. */
+.reel-bar { position: absolute; z-index: 3; inset-block-end: 0; inset-inline: 0; display: flex; align-items: center; gap: 12px; padding: 0 max(20px, calc((100% - var(--wrap)) / 2 + 20px)) 14px; }
+.reel-steps { flex: 1; display: flex; gap: 8px; }
+.reel-steps button { flex: 1; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; display: grid; align-items: center; }
+.reel-steps i { display: block; height: 3px; border-radius: 3px; background: rgba(255, 255, 255, .35); overflow: hidden; position: relative; }
+.reel-steps i::after { content: ""; position: absolute; inset: 0; background: #fff; transform: scaleX(0); transform-origin: var(--from, left); }
+[dir="rtl"] .reel-steps i::after { --from: right; }
+.reel-steps button[aria-pressed="true"] i::after { transform: scaleX(1); }
+.reel-steps button.filling i::after { animation: reel-fill 6.5s linear both; }
+.reel-pause { width: 30px; height: 30px; flex: none; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .4); background: rgba(29, 22, 18, .45); color: #fff; font-size: 10px; cursor: pointer; }
+@keyframes reel-zoom { from { transform: scale(1.02); } to { transform: scale(1.16) translateY(-1%); } }
+@keyframes reel-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) { .reel-scene.on, .reel-scene.in, .reel-steps button.filling i::after { animation: none; } }
+/* The home header: the photo stays clear, and the text sits on a soft shade at its own side. */
+.showroom.hero { height: clamp(540px, calc(100dvh - 164px), 780px); }
+.showroom.hero::after { background: linear-gradient(to left, rgba(29, 22, 18, .78), rgba(29, 22, 18, .35) 42%, transparent 68%), linear-gradient(transparent 55%, rgba(29, 22, 18, .7)); }
+[dir="ltr"] .showroom.hero::after { background: linear-gradient(to right, rgba(29, 22, 18, .78), rgba(29, 22, 18, .35) 42%, transparent 68%), linear-gradient(transparent 55%, rgba(29, 22, 18, .7)); }
+.showroom.hero .showroom-copy { inset-block-start: 50%; translate: 0 -62%; max-width: min(520px, calc(100% - 40px)); gap: 16px; }
+.showroom.hero .showroom-copy h1 { font-size: clamp(34px, 4.6vw, 62px); }
+.showroom.hero .showroom-copy p { font-size: 17px; line-height: 1.6; max-width: 440px; }
+.hero-actions { display: flex; flex-wrap: wrap; gap: 10px; pointer-events: auto; margin-block-start: 6px; }
+.hero-actions .btn.gold { animation: rise .45s ease both; }
+.btn.light { background: rgba(255, 255, 255, .12); color: #fff; border: 1px solid rgba(255, 255, 255, .55); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.btn.light:hover { background: rgba(255, 255, 255, .24); }
+.showroom.hero .showroom-prompt { inset-block-end: 50px; }
+/* One row of suggestions keeps the header calm. */
+.showroom.hero .showroom-prompt .chips { flex-wrap: nowrap; overflow: hidden; max-width: 100%; }
+.showroom.hero .showroom-prompt .chip { flex: none; white-space: nowrap; }
+.showroom.hero .showroom-copy { translate: 0 -72%; }
+@media (max-width: 760px) {
+  .showroom.hero::after { background: linear-gradient(rgba(29, 22, 18, .72), rgba(29, 22, 18, .25) 46%, rgba(29, 22, 18, .78)); }
+  .showroom.hero .showroom-copy { inset-block-start: 28px; translate: none; gap: 12px; }
+  .showroom.hero .showroom-copy p { font-size: 15px; }
+}
 /* The invitation to the 3D showroom on the home page. */
 .showroom.tour { border-radius: 24px; height: clamp(260px, 38vh, 360px); }
 .tour-invite { position: absolute; z-index: 2; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; text-align: center; }
