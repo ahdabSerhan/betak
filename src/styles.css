@@ -406,6 +406,30 @@ header.site { background: rgba(255, 255, 255, .82); backdrop-filter: blur(14px) 
 .showroom-still { object-fit: cover; opacity: .35; }
 .showroom-canvas canvas { display: block; animation: fade 1.2s ease both; }
 .showroom::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(rgba(29, 22, 18, .78), transparent 34%, transparent 62%, rgba(29, 22, 18, .82)); }
+/* The header reel: stacked scenes; the one that is on zooms slowly, and a curtain sweeps over each change. */
+.reel, .reel-scene { position: absolute; inset: 0; width: 100%; height: 100%; }
+.reel-scene { object-fit: cover; opacity: 0; transition: opacity .5s ease .45s; }
+.reel-scene.on { opacity: 1; animation: reel-zoom 7s ease-out both; }
+.reel-curtain { position: absolute; inset-block: -10%; inset-inline-start: 0; width: 70%; pointer-events: none; z-index: 1; background: linear-gradient(90deg, transparent, #4a2c1a 30%, #2d1a10 50%, #4a2c1a 70%, transparent); filter: blur(18px); transform: translateX(-110%) skewX(-8deg); animation: reel-curtain 1.4s cubic-bezier(.6, 0, .3, 1) both; }
+.reel-bar { position: absolute; z-index: 3; inset-block-end: 178px; inset-inline: 20px; display: flex; align-items: center; justify-content: center; gap: 14px; }
+.reel-link { color: var(--cream); font-weight: 700; text-decoration: none; padding: 7px 16px; border-radius: 999px; background: rgba(29, 22, 18, .6); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px solid rgba(255, 255, 255, .25); }
+.reel-dots { display: flex; gap: 2px; direction: ltr; }
+.reel-dots button { width: 24px; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; display: grid; place-items: center; }
+.reel-dots button::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: rgba(255, 255, 255, .55); transition: transform .3s, background .3s; }
+.reel-dots button[aria-pressed="true"]::before { background: #e3b85c; transform: scale(1.35); }
+.reel-pause { width: 32px; height: 32px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .35); background: rgba(29, 22, 18, .6); color: var(--cream); font-size: 11px; cursor: pointer; }
+@keyframes reel-zoom { from { transform: scale(1); } to { transform: scale(1.09); } }
+@keyframes reel-curtain { from { transform: translateX(-110%) skewX(-8deg); } to { transform: translateX(260%) skewX(-8deg); } }
+[dir="rtl"] .reel-curtain { animation-name: reel-curtain-rtl; }
+@keyframes reel-curtain-rtl { from { transform: translateX(110%) skewX(8deg); } to { transform: translateX(-260%) skewX(8deg); } }
+@media (prefers-reduced-motion: reduce) { .reel-scene.on, .reel-curtain { animation: none; } .reel-curtain { display: none; } }
+.a11y-still .reel-curtain { display: none; }
+/* The 3D showroom in its own section: an invitation first, the room once the visitor enters. */
+.showroom.tour { border-radius: 24px; height: clamp(420px, 70vh, 680px); }
+.showroom.tour:not(.open) { height: clamp(260px, 38vh, 360px); }
+.tour-invite { position: absolute; z-index: 2; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; text-align: center; }
+.tour-invite p { color: #e4d8c5; max-width: 560px; margin: 0; }
+.showroom.tour .showroom-nav, .showroom.tour .showroom-focus:not(.showroom-edit) { inset-block-end: 24px; }
 .showroom-copy, .showroom-prompt, .showroom-nav, .showroom-tip { position: absolute; z-index: 2; }
 .showroom-copy { inset-block-start: 34px; inset-inline-start: max(20px, calc((100% - var(--wrap)) / 2 + 20px)); max-width: min(560px, calc(100% - 40px)); display: grid; gap: 10px; justify-items: start; pointer-events: none; }
 .showroom-copy h1 { color: var(--cream); font-size: clamp(30px, 4.2vw, 54px); line-height: 1.08; text-shadow: 0 2px 24px rgba(0, 0, 0, .5); }
