@@ -1,11 +1,16 @@
 import { useEffect } from "react";
+import { money } from "../lib/format";
 import { href } from "../lib/routes";
 import { useShop } from "../state/ShopContext";
 
-// Where UPay sends the customer back after the payment page, at /paid?order=5001.
+// Where UPay sends the customer back after the payment page, at /paid?order=5001&total=4990.00.
 export function Paid() {
   const { t, clearCart } = useShop();
-  const number = new URLSearchParams(window.location.search).get("order")?.replace(/\D/g, "") ?? "";
+  const params = new URLSearchParams(window.location.search);
+  const number = params.get("order")?.replace(/\D/g, "") ?? "";
+  // The total the server put in the return address; anything that is not a positive number is left out.
+  const total = Number.parseFloat(params.get("total") ?? "");
+  const hasTotal = Number.isFinite(total) && total > 0;
 
   // The cart is already ordered, also when the customer comes back in another tab.
   useEffect(() => clearCart(), [clearCart]);
@@ -13,7 +18,13 @@ export function Paid() {
   return (
     <div className="wrap page stack paid-page">
       <h1>{t.paid.title}</h1>
-      {number && <p className="lead">{t.paid.text(number)}</p>}
+      <p className="lead">{t.paid.text}</p>
+      {(number || hasTotal) && (
+        <dl className="paid-summary">
+          {number && (<><dt>{t.paid.number}</dt><dd>{number}</dd></>)}
+          {hasTotal && (<><dt>{t.paid.total}</dt><dd>{money(total)}</dd></>)}
+        </dl>
+      )}
       <p>{t.paid.more}</p>
       <p><a className="btn" href={href("home")}>{t.paid.home}</a></p>
     </div>
