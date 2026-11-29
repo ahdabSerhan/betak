@@ -1283,21 +1283,33 @@ body:has(.find) .agent-dock { display: none; }
 .film .btn.gold:hover { color: #fff; }
 
 /* Ring header: product photos standing in a 3D circle that turns slowly and can be spun by dragging. */
-.ring-hero { position: relative; padding: 22px 20px 26px; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; overflow: hidden; color: var(--cream); background: radial-gradient(ellipse 55% 42% at 50% 58%, rgba(184, 134, 43, .32), transparent 72%), var(--ink); }
-.ring-copy h1 { color: var(--cream); font-size: clamp(28px, 3.6vw, 50px); line-height: 1.1; }
+.ring-hero { position: relative; padding: 22px 20px 26px; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; overflow: hidden; color: var(--cream); background: var(--ink); }
+.ring-hero > :not(.ring-backdrop) { position: relative; z-index: 1; }
+/* The front product's photo, blurred and darkened, fills the header and changes as the ring turns. */
+.ring-backdrop { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: blur(42px) saturate(1.25) brightness(.5); scale: 1.25; }
+.ring-backdrop.over { animation: ring-backdrop-in 1.1s ease both; }
+@keyframes ring-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+.ring-hero::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 70% 60% at 50% 55%, transparent 40%, rgba(20, 12, 6, .7)); }
+.ring-copy h1 em { font-style: normal; color: #f0d49a; }
+.ring-copy h1 { color: var(--cream); font-size: clamp(30px, 4vw, 58px); line-height: 1.1; text-shadow: 0 2px 24px rgba(0, 0, 0, .35); }
 .ring-copy p { margin: 4px 0 0; opacity: .85; }
 .ring-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .ring-chip { padding: 7px 16px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .45); background: transparent; color: var(--cream); font: inherit; font-size: 15px; cursor: pointer; }
 .ring-chip[aria-pressed="true"] { background: var(--cream); border-color: var(--cream); color: var(--ink); font-weight: 700; }
-.ring-stage { --w: clamp(200px, min(26vw, 40vh), 420px); width: 100%; height: calc(var(--w) * 1.22); display: grid; place-items: center; perspective: 1100px; touch-action: pan-y; cursor: grab; user-select: none; animation: ring-in .9s cubic-bezier(.2, .7, .2, 1) both; }
+.ring-stage { position: relative; --w: clamp(200px, min(26vw, 40vh), 420px); width: 100%; height: calc(var(--w) * 1.22); display: grid; place-items: center; perspective: 1100px; touch-action: pan-y; cursor: grab; user-select: none; animation: ring-in .9s cubic-bezier(.2, .7, .2, 1) both; }
 .ring-stage:active { cursor: grabbing; }
-@keyframes ring-in { from { opacity: 0; scale: .7; } to { opacity: 1; scale: 1; } }
+@keyframes ring-in { from { opacity: 0; scale: .35; } to { opacity: 1; scale: 1; } }
+/* A pool of warm light on the floor under the ring. */
+.ring-stage::before { content: ""; position: absolute; inset-inline: 12%; inset-block-end: -6%; height: 34%; border-radius: 50%; background: radial-gradient(closest-side, rgba(240, 212, 154, .38), transparent); pointer-events: none; }
 /* The ring is pushed back by its own radius, so the front card shows at its true size, and lifted to undo the drop its tilt causes. */
 .ring { --r: calc(var(--w) * var(--radius)); position: relative; width: var(--w); height: var(--w); transform-style: preserve-3d; transform: translateY(calc(var(--r) * -.087)) translateZ(calc(var(--r) * -1)) rotateX(-5deg) rotateY(var(--angle, 0deg)); }
 .ring-card { position: absolute; inset: 0; padding: 0; border: 0; border-radius: 18px; overflow: hidden; background: #1a110b; cursor: pointer; backface-visibility: hidden; transform: rotateY(calc(var(--i) * var(--step))) translateZ(var(--r)); box-shadow: 0 24px 50px rgba(0, 0, 0, .45); transition: scale .45s ease; }
-.ring-card img { width: 100%; height: 100%; object-fit: cover; opacity: .6; transition: opacity .45s ease; pointer-events: none; }
+.ring-card img { width: 100%; height: 100%; object-fit: cover; opacity: .6; filter: blur(1.5px); transform-origin: var(--focus-x) var(--focus-y); transition: opacity .45s ease, filter .45s ease, scale 1.2s ease; pointer-events: none; }
 .ring-card.front { scale: 1.12; outline: 2px solid var(--accent); outline-offset: -2px; }
-.ring-card.front img { opacity: 1; }
+.ring-card.front img { opacity: 1; filter: none; animation: ring-focus 7s ease-in-out .5s infinite alternate both; }
+/* The front photo zooms slowly in on its furniture, and back out. */
+@keyframes ring-focus { from { scale: 1; } to { scale: 1.45; } }
+.ring-sale { position: absolute; inset-block-start: 10px; inset-inline-start: 10px; padding: 3px 10px; border-radius: 999px; background: var(--sale); color: #fff; font-size: 13px; font-weight: 700; }
 .ring-info { display: flex; align-items: center; gap: 18px; }
 .ring-product { min-width: min(320px, 60vw); }
 .ring-name { font-family: var(--display); font-size: clamp(20px, 2.2vw, 28px); font-weight: 700; color: var(--cream); text-decoration: none; }
@@ -1316,7 +1328,7 @@ body:has(.find) .agent-dock { display: none; }
   .ring-copy p { display: none; }
   .ring-chips { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; max-width: 100%; scrollbar-width: none; }
   .ring-chip { white-space: nowrap; }
-  .ring-stage { --w: 260px; }
+  .ring-stage { position: relative; --w: 260px; }
   /* On phones the name and price sit above the ring, clear of the floating help and contact buttons. */
   .ring-info { order: -1; }
   .ring-chips { order: -2; }
@@ -1328,11 +1340,15 @@ body:has(.find) .agent-dock { display: none; }
 /* A ring card enlarged in front of the visitor: the photo grows out of the middle of the screen. */
 .ring-zoom { position: relative; width: min(640px, 92vw, 74vh); background: var(--surface); color: var(--ink); border-radius: 22px; overflow: hidden; box-shadow: 0 40px 120px rgba(0, 0, 0, .55); animation: ring-zoom-in .45s cubic-bezier(.2, .8, .2, 1) both; }
 @keyframes ring-zoom-in { from { opacity: 0; scale: .45; } to { opacity: 1; scale: 1; } }
-.ring-zoom img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
+.ring-zoom-photo { overflow: hidden; }
+.ring-zoom img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; transform-origin: var(--focus-x) var(--focus-y); animation: ring-focus 6s ease-in-out .6s infinite alternate both; }
 .ring-zoom .close { position: absolute; inset-block-start: 12px; inset-inline-end: 12px; width: 40px; height: 40px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .92); color: var(--ink); font-size: 16px; cursor: pointer; }
 .ring-zoom-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 18px; }
 .ring-zoom-bar > div { flex: 1; min-width: 180px; text-align: start; }
 .ring-zoom-bar b { font-family: var(--display); font-size: 20px; }
 .ring-zoom-bar .btn.gold { color: var(--ink); }
 .ring-zoom-bar .btn.gold:hover { color: #fff; }
-@media (prefers-reduced-motion: reduce) { .ring-zoom { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .ring-zoom, .ring-zoom img, .ring-card.front img, .ring-backdrop.over { animation: none; } }
+/* The discount shows only on the front card, and reads left to right ("-17%") in both languages. */
+.ring-sale { direction: ltr; }
+.ring-card:not(.front) .ring-sale { display: none; }
