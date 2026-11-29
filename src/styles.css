@@ -489,6 +489,23 @@ header.site { background: rgba(255, 255, 255, .82); backdrop-filter: blur(14px) 
   .book-about, .book-shots { display: none; }
   .book-text { font-size: calc(var(--page) * .06); justify-content: center; }
 }
+/* On phones the gallery keeps its own height, and its headline card sits at the top. */
+@media (max-width: 900px) {
+  .showroom.hero.gallery { display: block; height: min(78dvh, 640px); padding: 0; }
+  .showroom.hero.gallery .showroom-copy { position: absolute; inset-block-start: 12px; inset-inline: 12px; max-width: none; padding: 12px 16px; }
+  .showroom.hero.gallery .showroom-copy h1 { font-size: 20px; }
+  .showroom.hero.gallery .hero-actions .btn { padding: 8px 14px; font-size: 14px; }
+}
+/* The gallery header: the bright 3D gallery fills it, with the headline on a dark card in the corner. */
+.showroom.hero.gallery { background: #fbf8f3; height: clamp(560px, calc(100dvh - 164px), 820px); }
+.showroom.hero.gallery::after { display: none; }
+.showroom.hero.gallery .showroom-copy { inset-block-start: 22px; translate: none; max-width: min(360px, calc(100% - 40px)); padding: 16px 20px; border-radius: 18px; background: rgba(29, 22, 18, .78); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.showroom.hero.gallery .showroom-copy h1 { font-size: clamp(22px, 2.2vw, 30px); }
+.showroom-halls { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; max-width: calc(100% - 110px); padding: 2px; }
+.showroom-halls::-webkit-scrollbar { display: none; }
+.showroom-halls .chip { flex: none; white-space: nowrap; }
+.showroom.hero.gallery .showroom-nav { direction: inherit; padding-inline: 12px; inset-block-end: 22px; }
+.showroom.hero.gallery .showroom-focus { flex-wrap: wrap; justify-content: center; white-space: normal; max-width: calc(100% - 24px); border-radius: 22px; inset-block-end: 22px; }
 .showroom-copy, .showroom-prompt, .showroom-nav, .showroom-tip { position: absolute; z-index: 2; }
 .showroom-copy { inset-block-start: 34px; inset-inline-start: max(20px, calc((100% - var(--wrap)) / 2 + 20px)); max-width: min(560px, calc(100% - 40px)); display: grid; gap: 10px; justify-items: start; pointer-events: none; }
 .showroom-copy h1 { color: var(--cream); font-size: clamp(30px, 4.2vw, 54px); line-height: 1.08; text-shadow: 0 2px 24px rgba(0, 0, 0, .5); }

@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { lazy, Suspense, useRef } from "react";
 import { useGSAP } from "@gsap/react";
 import { gsap } from "gsap";
 import { CategoryBento } from "../components/CategoryBento";
@@ -16,6 +16,13 @@ import { calm, smallScreen } from "../lib/motion";
 import { href } from "../lib/routes";
 
 const FEATURED = PRODUCTS.filter((product) => product.featured);
+
+// Which header the home page shows. Change this one word to try the other:
+// "gallery" is the 3D gallery that glides through every collection; "catalogue" is the open book whose pages turn.
+const HEADER: "gallery" | "catalogue" = "gallery";
+
+// three.js is heavy, so the gallery loads on its own after the page shows.
+const Showroom = lazy(() => import("../showroom/Showroom"));
 
 export function Home() {
   const { t } = useShop();
@@ -38,19 +45,31 @@ export function Home() {
 
   return (
     <>
-      <section className="showroom hero" ref={hero}>
-        <img className="hero-table" src={asset("img/hero1.webp")} alt="" />
-        <div className="showroom-copy">
-          <SplitText tag="h1" text={t.heroTitle} splitType="words" effect="blur" trigger="load" delay={70} duration={1} textAlign="start" />
-          <p>{t.heroText}</p>
-          <div className="hero-actions">
-            <a className="btn gold" href={href("sofas")}>{t.shopSofas}</a>
-            <a className="btn light" href={href("designer")}>✦ {t.tryDesigner}</a>
+      {HEADER === "gallery" ? (
+        <section className="showroom hero gallery" ref={hero}>
+          <Suspense fallback={null}><Showroom /></Suspense>
+          <div className="showroom-copy">
+            <SplitText tag="h1" text={t.heroTitle} splitType="words" effect="blur" trigger="load" delay={70} duration={1} textAlign="start" />
+            <div className="hero-actions">
+              <a className="btn gold" href={href("designer")}>✦ {t.tryDesigner}</a>
+            </div>
           </div>
-        </div>
-        <HeroBook />
-        <div className="showroom-prompt"><DesignerPrompt /></div>
-      </section>
+        </section>
+      ) : (
+        <section className="showroom hero" ref={hero}>
+          <img className="hero-table" src={asset("img/hero1.webp")} alt="" />
+          <div className="showroom-copy">
+            <SplitText tag="h1" text={t.heroTitle} splitType="words" effect="blur" trigger="load" delay={70} duration={1} textAlign="start" />
+            <p>{t.heroText}</p>
+            <div className="hero-actions">
+              <a className="btn gold" href={href("sofas")}>{t.shopSofas}</a>
+              <a className="btn light" href={href("designer")}>✦ {t.tryDesigner}</a>
+            </div>
+          </div>
+          <HeroBook />
+          <div className="showroom-prompt"><DesignerPrompt /></div>
+        </section>
+      )}
 
       <div className="marquee" aria-hidden="true">
         <div className="marquee-track">
