@@ -138,7 +138,7 @@ export function HeaderSearch({ route }: { route: string }) {
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4a6.5 6.5 0 0 1 5.2 10.4l4.4 4.4-1.4 1.4-4.4-4.4A6.5 6.5 0 1 1 10.5 4Zm0 2a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9Z" /></svg>
         <label className="sr-only" htmlFor="site-search">{t.search.label}</label>
         <input id="site-search" ref={input} type="search" value={query} onChange={(event) => { setQuery(event.target.value); show(); }} onFocus={show} placeholder={t.search.aiPlaceholder} autoComplete="off" />
-        <button className="search-ai-tag" aria-label={t.search.go}><span aria-hidden="true">✦</span> {t.search.ai}</button>
+        <button className="search-ai-tag" aria-label={`${t.search.ai}: ${t.search.go}`}><span aria-hidden="true">✦</span> {t.search.ai}</button>
       </form>
 
       {open && (
