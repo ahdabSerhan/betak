@@ -2,6 +2,7 @@ import { lazy, Suspense, useRef } from "react";
 import { useGSAP } from "@gsap/react";
 import { gsap } from "gsap";
 import { CategoryBento } from "../components/CategoryBento";
+import { DesignerPrompt } from "../components/DesignerPrompt";
 import { HeroBook } from "../components/HeroBook";
 import { HeroRoom } from "../components/HeroRoom";
 import { ProductCard } from "../components/ProductCard";
@@ -18,12 +19,14 @@ import { href } from "../lib/routes";
 const FEATURED = PRODUCTS.filter((product) => product.featured);
 
 // Which header the home page shows. Change this one word to try another:
-// "room" is the room that furnishes itself as the visitor chooses; "gallery" is the 3D gallery that glides
-// through every collection; "catalogue" is the open book whose pages turn.
-const HEADER: "room" | "gallery" | "catalogue" = "catalogue";
+// "catalogue" is the open book whose pages turn; "room" is the room that furnishes itself as the visitor chooses;
+// "gallery" is the 3D gallery that glides through every collection; "showroom" is the first 3D showroom, with
+// furniture to move and turn.
+const HEADER: "catalogue" | "room" | "gallery" | "showroom" = "catalogue";
 
-// three.js is heavy, so the gallery loads on its own after the page shows.
+// three.js is heavy, so the 3D headers load on their own after the page shows.
 const Showroom = lazy(() => import("../showroom/Showroom"));
+const ClassicShowroom = lazy(() => import("../showroom-classic/Showroom"));
 
 export function Home() {
   const { t } = useShop();
@@ -46,7 +49,18 @@ export function Home() {
 
   return (
     <>
-      {HEADER === "room" ? <HeroRoom /> : HEADER === "gallery" ? (
+      {HEADER === "room" ? <HeroRoom /> : HEADER === "showroom" ? (
+        <section className="showroom" ref={hero}>
+          <img className="showroom-still" src={asset("img/hero1.webp")} alt="" />
+          <Suspense fallback={null}><ClassicShowroom /></Suspense>
+          <div className="showroom-copy">
+            <span className="eyebrow">✦ {t.showroomLabel}</span>
+            <SplitText tag="h1" text={t.heroTitle} splitType="words" effect="blur" trigger="load" delay={70} duration={1} textAlign="start" />
+            <p>{t.showroomClassicHint}</p>
+          </div>
+          <div className="showroom-prompt"><DesignerPrompt /></div>
+        </section>
+      ) : HEADER === "gallery" ? (
         <section className="showroom hero gallery" ref={hero}>
           <Suspense fallback={null}><Showroom /></Suspense>
           <div className="showroom-copy">
