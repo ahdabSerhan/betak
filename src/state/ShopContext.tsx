@@ -39,6 +39,9 @@ interface Shop {
   agentPrompt: string | null;
   clearAgentPrompt: () => void;
   // The latest room the agent proposed, shown in the 3D designer.
+  // The conversation with the assistant; the chat and the AI search both read and add to it.
+  agentTurns: AgentTurn[];
+  setAgentTurns: (turns: AgentTurn[]) => void;
   agentRoom: Piece[] | null;
   // The size and fabric the visitor chose for a product, and the same as one line of text (null when unchanged).
   designs: Record<number, Design>;
@@ -65,6 +68,16 @@ interface Shop {
 
 export type OrderSize = { width: number; chaiseLength: number; size: string } | { mattress: string };
 
+// One message of the conversation with the assistant.
+export interface AgentTurn {
+  role: "user" | "assistant";
+  content: string;
+  // Products the assistant suggested with this answer.
+  pieces?: Piece[];
+  // A page of the site the assistant pointed to.
+  page?: string;
+}
+
 const ShopContext = createContext<Shop | null>(null);
 
 export function ShopProvider({ children }: { children: ReactNode }) {
@@ -76,6 +89,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const [cartOpen, setCartOpen] = useState(false);
   const [agentOpen, setAgentOpen] = useState(false);
   const [agentPrompt, setAgentPrompt] = useState<string | null>(null);
+  const [agentTurns, setAgentTurns] = useState<AgentTurn[]>([]);
   const [agentRoom, setAgentRoom] = useState<Piece[] | null>(null);
   const [roomPhoto, setRoomPhoto] = useState<string | null>(null);
   const [agentBrief, setAgentBrief] = useState<AgentBrief>({});
@@ -146,6 +160,8 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       closeAgent: () => setAgentOpen(false),
       agentPrompt,
       clearAgentPrompt: () => setAgentPrompt(null),
+      agentTurns,
+      setAgentTurns,
       agentRoom,
       designs,
       setDesign: (productId, design) => setDesigns(({ [productId]: _old, ...others }) => (design ? { ...others, [productId]: design } : others)),
@@ -178,7 +194,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
         navigate("designer");
       },
     };
-  }, [lang, cart, saved, cartOpen, agentOpen, agentPrompt, agentRoom, roomPhoto, designs, setDesigns, mattresses, setMattresses, agentBrief, addToCart, toggleSaved, setLang, clearCart]);
+  }, [lang, cart, saved, cartOpen, agentOpen, agentPrompt, agentTurns, agentRoom, roomPhoto, designs, setDesigns, mattresses, setMattresses, agentBrief, addToCart, toggleSaved, setLang, clearCart]);
 
   return <ShopContext.Provider value={shop}>{children}</ShopContext.Provider>;
 }

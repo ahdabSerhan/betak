@@ -1,9 +1,8 @@
-import { lazy, Suspense, useRef, useState } from "react";
+import { useRef } from "react";
 import { useGSAP } from "@gsap/react";
 import { gsap } from "gsap";
 import { CategoryBento } from "../components/CategoryBento";
 import { HeroBook } from "../components/HeroBook";
-import { Dialog } from "../components/Dialog";
 import { DesignerPrompt } from "../components/DesignerPrompt";
 import { ProductCard } from "../components/ProductCard";
 import { Reveal } from "../components/Reveal";
@@ -18,16 +17,11 @@ import { href } from "../lib/routes";
 
 const FEATURED = PRODUCTS.filter((product) => product.featured);
 
-// three.js is heavy, so the showroom loads only when the visitor enters it.
-const Showroom = lazy(() => import("../showroom/Showroom"));
-
 export function Home() {
   const { t } = useShop();
   // The list is doubled so the marquee can loop without a gap.
   const marquee = [...t.values, ...t.values, ...t.values, ...t.values];
   const hero = useRef<HTMLElement>(null);
-  // The 3D showroom opens over the page, so it has the whole screen and the page keeps its place.
-  const [touring, setTouring] = useState(false);
   // The featured cards slide in sideways on wide screens; on phones they only fade up, so swiping the row stays steady.
   const phone = smallScreen();
 
@@ -44,11 +38,6 @@ export function Home() {
 
   return (
     <>
-      {touring && (
-        <Dialog label={t.showroomLabel} onClose={() => setTouring(false)}>
-          <div className="showroom tour-room"><Suspense fallback={null}><Showroom /></Suspense></div>
-        </Dialog>
-      )}
       <section className="showroom hero" ref={hero}>
         <img className="hero-table" src={asset("img/hero1.webp")} alt="" />
         <div className="showroom-copy">
@@ -56,7 +45,7 @@ export function Home() {
           <p>{t.heroText}</p>
           <div className="hero-actions">
             <a className="btn gold" href={href("sofas")}>{t.shopSofas}</a>
-            <button type="button" className="btn light" onClick={() => setTouring(true)}>✦ {t.showroomLabel}</button>
+            <a className="btn light" href={href("designer")}>✦ {t.tryDesigner}</a>
           </div>
         </div>
         <HeroBook />
@@ -72,17 +61,6 @@ export function Home() {
       <section className="block wrap">
         <AnimatedContent className="section-head" distance={30} duration={0.7}><h2>{t.collections}</h2></AnimatedContent>
         <Reveal><CategoryBento /></Reveal>
-      </section>
-
-      <section className="block wrap flush-top">
-        <div className="showroom tour">
-          <img className="showroom-still" src={asset("img/hero1.webp")} alt="" loading="lazy" />
-          <div className="tour-invite">
-            <span className="eyebrow">✦ {t.showroomLabel}</span>
-            <p>{t.showroomHint}</p>
-            <button type="button" className="btn gold" onClick={() => setTouring(true)}>{t.showroomEnter}</button>
-          </div>
-        </div>
       </section>
 
       <section className="block flush-top">

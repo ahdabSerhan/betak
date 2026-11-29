@@ -1,28 +1,23 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { navigate } from "../hooks/useRoute";
-import { askAgent, type AgentReply, type ChatMessage } from "../lib/agent";
+import { askAgent, type ChatMessage } from "../lib/agent";
 import { href } from "../lib/routes";
 import { canListen, listen } from "../lib/voice";
-import { useShop } from "../state/ShopContext";
+import { useShop, type AgentTurn } from "../state/ShopContext";
 import { pageLabel, Suggestions } from "./AgentWidget";
 import { Dialog } from "./Dialog";
-
-// One search: what the visitor asked and what the assistant answered.
-interface Turn {
-  question: string;
-  reply: AgentReply;
-}
 
 // The room the AI assumes when the visitor gives no measurements or budget.
 const DEFAULT_CONTEXT = { budget: 9000, dimensions: { wall: 4.5, depth: 3.8 } };
 
 // Site search in AI mode: the box sits at the top of the page, and the assistant answers in its own chat right under it.
+// It is the same conversation as the assistant's chat, so whatever was asked here is there when the chat opens, and the other way round.
 export function SearchDialog({ route, onClose }: { route: string; onClose: () => void }) {
-  const { t, lang, openAgent } = useShop();
+  const { t, lang, agentTurns: turns, setAgentTurns: setTurns } = useShop();
   const [query, setQuery] = useState("");
-  const [turns, setTurns] = useState<Turn[]>([]);
   const [thinking, setThinking] = useState(false);
   const [listening, setListening] = useState(false);
+  const [offline, setOffline] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const log = useRef<HTMLDivElement>(null);
   const stopListening = useRef<() => void>(() => undefined);
@@ -34,15 +29,18 @@ export function SearchDialog({ route, onClose }: { route: string; onClose: () =>
     log.current?.scrollTo({ top: log.current.scrollHeight, behavior: "smooth" });
   }, [turns, thinking]);
 
-  // Asks the AI, with the earlier searches of this dialog as the conversation so far.
+  // Asks the AI with the whole conversation so far, and adds the question and the answer to it.
   const ask = async (text: string) => {
     const question = text.trim();
     if (!question || thinking) return;
+    const history: AgentTurn[] = [...turns, { role: "user", content: question }];
+    setTurns(history);
     setThinking(true);
     setQuery("");
-    const history: ChatMessage[] = turns.flatMap((turn) => [{ role: "user", content: turn.question }, { role: "assistant", content: turn.reply.message }]);
-    const reply = await askAgent([...history, { role: "user", content: question }], { pieces: [], ...DEFAULT_CONTEXT, lang, route, search: true });
-    setTurns([...turns, { question, reply }]);
+    const messages: ChatMessage[] = history.map(({ role, content }) => ({ role, content }));
+    const reply = await askAgent(messages, { pieces: [], ...DEFAULT_CONTEXT, lang, route, search: true });
+    setTurns([...history, { role: "assistant", content: reply.message, pieces: reply.pieces ?? undefined, page: reply.page && reply.page !== route ? reply.page : undefined }]);
+    setOffline(reply.source === "rules");
     setThinking(false);
   };
 
@@ -66,7 +64,6 @@ export function SearchDialog({ route, onClose }: { route: string; onClose: () =>
     navigate(page);
   };
 
-  const latest = turns[turns.length - 1];
   const started = turns.length > 0 || thinking;
 
   return (
@@ -96,20 +93,18 @@ export function SearchDialog({ route, onClose }: { route: string; onClose: () =>
             <div className="agent-log" ref={log} aria-live="polite" data-lenis-prevent>
               {turns.map((turn, index) => (
                 <div className="agent-turn" key={index}>
-                  <p className="bubble user">{turn.question}</p>
-                  <p className="bubble assistant">{turn.reply.message}</p>
-                  {turn.reply.pieces && <Suggestions pieces={turn.reply.pieces} onLeave={onClose} />}
-                  {turn === latest && turn.reply.page && turn.reply.page !== route && (
-                    <a className="agent-go" href={href(turn.reply.page)} onClick={(event) => { event.preventDefault(); go(turn.reply.page!); }}>
-                      {t.agentGo}: {pageLabel(turn.reply.page, t, lang)} <span aria-hidden="true">{lang === "he" ? "←" : "→"}</span>
+                  <p className={`bubble ${turn.role}`}>{turn.content}</p>
+                  {turn.pieces && <Suggestions pieces={turn.pieces} onLeave={onClose} />}
+                  {turn.page && (
+                    <a className="agent-go" href={href(turn.page)} onClick={(event) => { event.preventDefault(); go(turn.page!); }}>
+                      {t.agentGo}: {pageLabel(turn.page, t, lang)} <span aria-hidden="true">{lang === "he" ? "←" : "→"}</span>
                     </a>
                   )}
                 </div>
               ))}
               {thinking && <p className="bubble assistant thinking">{t.search.thinking}<i /><i /><i /></p>}
             </div>
-            {latest?.reply.source === "rules" && <small className="agent-note">{t.agentOffline}</small>}
-            <button className="agent-design" onClick={() => { onClose(); openAgent(); }}>{t.search.continue}</button>
+            {offline && <small className="agent-note">{t.agentOffline}</small>}
           </section>
         )}
       </div>
