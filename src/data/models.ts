@@ -1,5 +1,7 @@
-// Products that have a 3D model in public/models (made from the product photo by an image-to-3D tool).
+// Products that have a 3D model in public/models (made from the product photo by scripts/models3d.py).
 import { asset } from "../lib/asset";
-const MODEL_IDS = new Set([1686]);
+import ids from "./models.json";
+
+const MODEL_IDS = new Set<number>(ids);
 
 export const modelOf = (productId: number) => (MODEL_IDS.has(productId) ? asset(`models/${productId}.glb`) : null);
