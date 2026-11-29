@@ -1068,7 +1068,7 @@ html.a11y-grayscale { filter: grayscale(1); }
 
 /* ---------- Site search: instant name matching, or an AI search that answers like the assistant ---------- */
 /* The search box in the header: a pill with the AI mode tag inside, and the assistant's chat opening under it. */
-.head-search { position: relative; flex: 1 1 260px; max-width: 440px; min-width: 200px; }
+.head-search { flex: 1 1 260px; max-width: 440px; min-width: 200px; }
 .head-search-box { display: flex; align-items: center; gap: 8px; padding-block: 4px; padding-inline: 14px 5px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); transition: border-color .2s, box-shadow .2s; }
 .head-search-box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(184, 134, 43, .18); }
 .head-search-box svg { width: 18px; height: 18px; flex: none; fill: currentColor; opacity: .7; }
@@ -1076,8 +1076,8 @@ html.a11y-grayscale { filter: grayscale(1); }
 .head-search-box input::-webkit-search-cancel-button { display: none; }
 .search-ai-tag { flex: none; cursor: pointer; font: inherit; border: 1.5px solid transparent; border-radius: 999px; background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(90deg, #4285f4, #9b72cb, #d96570, #e3b85c) border-box; color: var(--ink); font-weight: 700; white-space: nowrap; padding: 5px 12px; font-size: 13px; }
 .search-ai-tag span { color: #9b72cb; }
-/* The search container: it hangs under the search box, light like the rest of the site. */
-.find { position: absolute; z-index: 30; inset-block-start: calc(100% + 10px); inset-inline-start: 0; width: min(820px, 92vw); display: grid; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 30px 70px -24px rgba(29, 22, 18, .5); overflow: hidden; animation: panel-drop .28s cubic-bezier(.2, .7, .2, 1); }
+/* The search container: it hangs from the header in the middle of the page, light like the rest of the site. */
+.find { position: absolute; z-index: 30; inset-block-start: calc(100% + 10px); left: 50%; translate: -50% 0; width: min(860px, calc(100% - 24px)); display: grid; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 30px 70px -24px rgba(29, 22, 18, .5); overflow: hidden; animation: panel-drop .28s cubic-bezier(.2, .7, .2, 1); }
 .find h3 { font-family: var(--body); font-size: 13px; font-weight: 700; letter-spacing: .04em; color: var(--accent-ink); }
 .find-quick { display: grid; gap: 12px; padding: 18px 20px 20px; }
 .find-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 12px; }
@@ -1108,7 +1108,7 @@ html.a11y-grayscale { filter: grayscale(1); }
 /* While the search container is open, the floating assistant button steps aside: it is the same chat. */
 body:has(.find) .agent-dock { display: none; }
 @keyframes panel-drop { from { opacity: 0; transform: translateY(-14px); } }
-@media (max-width: 760px) { .head-search { order: 5; flex-basis: 100%; max-width: none; } .find { width: 100%; } .find-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .find-follow { flex-wrap: wrap; } }
+@media (max-width: 760px) { .head-search { order: 5; flex-basis: 100%; max-width: none; } .find-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .find-follow { flex-wrap: wrap; } }
 
 /* Admin dashboard: headline numbers, revenue over time, what sells and what is waiting. */
 .dash { display: grid; gap: 18px; margin-block: 18px 48px; }
