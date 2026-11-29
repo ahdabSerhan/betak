@@ -203,7 +203,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
   .grid { grid-template-columns: repeat(2, 1fr); gap: 20px 12px; }
   .sheet, .swipe { grid-template-columns: 1fr; }
   .logo img { height: 40px; }
-  header.site { position: static; }
+  header.site { position: relative; }
 }
 
 /* Small helpers */
@@ -223,11 +223,6 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 @keyframes pop { 0% { transform: scale(.6); } 60% { transform: scale(1.25); } }
 @keyframes sheet-in { from { opacity: 0; transform: translateY(24px) scale(.97); } }
 @keyframes float { 50% { translate: 0 -12px; } }
-/* The assistant's chat, opened under the search box. */
-.search-agent .agent-log { height: auto; max-height: min(58vh, 560px); }
-.search-agent .agent-cards { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
-.search-agent .agent-actions { grid-column: 1 / -1; }
-.search-agent .agent-go { text-decoration: none; }
 @keyframes drop-in { from { opacity: 0; translate: 0 -60px; } }
 
 ::view-transition-old(root) { animation: fade .18s ease reverse both; }
@@ -492,17 +487,21 @@ header.site { background: rgba(255, 255, 255, .82); backdrop-filter: blur(14px) 
 /* On phones the gallery keeps its own height, and its headline card sits at the top. */
 @media (max-width: 900px) {
   .showroom.hero.gallery { display: block; height: min(78dvh, 640px); padding: 0; }
-  .showroom.hero.gallery .showroom-copy { position: absolute; inset-block-start: 12px; inset-inline: 12px; max-width: none; padding: 12px 16px; }
-  .showroom.hero.gallery .showroom-copy h1 { font-size: 20px; }
-  .showroom.hero.gallery .hero-actions .btn { padding: 8px 14px; font-size: 14px; }
+  .showroom.hero.gallery .showroom-copy { position: absolute; inset-block-start: 10px; inset-inline: 10px; padding: 8px 8px; padding-inline-start: 16px; border-radius: 20px; }
+  .showroom.hero.gallery .showroom-copy h1 { font-size: 15px; }
+  .showroom.hero.gallery .hero-actions .btn { padding: 8px 12px; font-size: 13px; }
 }
-/* The gallery header: the bright 3D gallery fills it, with the headline on a dark card in the corner. */
+/* The gallery header: the bright 3D gallery fills it, with the headline in one slim bar across the top. */
 .showroom.hero.gallery { background: #fbf8f3; height: clamp(560px, calc(100dvh - 164px), 820px); }
 .showroom.hero.gallery::after { display: none; }
-.showroom.hero.gallery .showroom-copy { inset-block-start: 22px; translate: none; max-width: min(360px, calc(100% - 40px)); padding: 16px 20px; border-radius: 18px; background: rgba(29, 22, 18, .78); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
-.showroom.hero.gallery .showroom-copy h1 { font-size: clamp(22px, 2.2vw, 30px); }
-.showroom-halls { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; max-width: calc(100% - 110px); padding: 2px; }
+.showroom.hero.gallery .showroom-copy { inset-block-start: 16px; inset-inline: max(20px, calc((100% - var(--wrap)) / 2 + 20px)); translate: none; max-width: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 12px; padding-inline-start: 22px; border-radius: 999px; background: rgba(255, 255, 255, .78); border: 1px solid rgba(42, 27, 18, .08); box-shadow: 0 10px 30px -18px rgba(42, 27, 18, .45); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); pointer-events: auto; }
+.showroom.hero.gallery .showroom-copy h1 { font-size: clamp(18px, 1.9vw, 26px); color: var(--ink); text-shadow: none; }
+.showroom.hero.gallery .hero-actions { margin: 0; flex: none; }
+.showroom-halls { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; max-width: min(900px, calc(100% - 640px)); padding: 2px; }
 .showroom-halls::-webkit-scrollbar { display: none; }
+/* On the bright wall the collection chips are white with dark letters; the one on screen is gold. */
+.showroom.hero.gallery .showroom-halls .chip { background: rgba(255, 255, 255, .88); color: var(--ink); border-color: rgba(42, 27, 18, .14); }
+.showroom.hero.gallery .showroom-halls .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
 .showroom-halls .chip { flex: none; white-space: nowrap; }
 .showroom.hero.gallery .showroom-nav { direction: inherit; padding-inline: 12px; inset-block-end: 22px; }
 .showroom.hero.gallery .showroom-focus { flex-wrap: wrap; justify-content: center; white-space: normal; max-width: calc(100% - 24px); border-radius: 22px; inset-block-end: 22px; }
@@ -1068,25 +1067,27 @@ html.a11y-grayscale { filter: grayscale(1); }
 .orders-table small.stage-start, .orders-table td > small { display: block; font-weight: 400; }
 
 /* ---------- Site search: instant name matching, or an AI search that answers like the assistant ---------- */
-.search-open svg { width: 18px; height: 18px; fill: currentColor; vertical-align: -4px; }
-.search-ai-tag, .search-mode { border: 1.5px solid transparent; border-radius: 999px; background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(90deg, #4285f4, #9b72cb, #d96570, #e3b85c) border-box; color: var(--ink); font-weight: 700; white-space: nowrap; }
-.search-ai-tag { padding: 2px 9px; font-size: 12px; }
-.search-mode { margin: 0; justify-self: start; padding: 5px 14px; font-size: 14px; }
-.search-mode span { color: #9b72cb; }
-.sheet:has(> .search) { grid-template-columns: minmax(0, 1fr); }
-/* The search drops down from the top of the page, full width, like a part of the header opening. */
-.modal.top { place-items: start center; padding: 0; }
-.modal.top .sheet { width: 100%; border-radius: 0 0 24px 24px; box-shadow: 0 24px 60px -20px rgba(0, 0, 0, .45); animation: drop-in .32s cubic-bezier(.2, .7, .2, 1); }
-.modal.top .search { width: min(var(--wrap), 100%); margin-inline: auto; }
-@keyframes drop-in { from { opacity: 0; transform: translateY(-28px); } }
-.search { grid-column: 1 / -1; display: grid; gap: 14px; min-width: 0; padding: 24px 28px 28px; }
-.search-bar { display: flex; gap: 8px; align-items: center; }
-.search .search-mode { margin-inline-end: 44px; }
-.search-bar input { flex: 1; min-width: 0; width: 100%; padding: 12px 18px; border: 1px solid var(--line); border-radius: 999px; font: inherit; font-size: 17px; background: var(--surface); color: var(--ink); }
-.search-mic { display: grid; place-items: center; width: 44px; height: 44px; flex: none; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--ink); cursor: pointer; }
-.search-mic svg { width: 20px; height: 20px; fill: currentColor; }
-.search-mic.on { background: #c0392b; border-color: #c0392b; color: #fff; animation: mic-on 1.2s infinite; }
-@media (max-width: 760px) { .search { padding: 18px 16px 20px; } .search-bar .btn { padding-inline: 14px; } .search-open > span:not(.search-ai-tag) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+/* The search box in the header: a pill with the AI mode tag inside, and the assistant's chat opening under it. */
+.head-search { position: relative; flex: 1 1 260px; max-width: 440px; min-width: 200px; }
+.head-search-box { display: flex; align-items: center; gap: 8px; padding-block: 4px; padding-inline: 14px 5px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); transition: border-color .2s, box-shadow .2s; }
+.head-search-box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(184, 134, 43, .18); }
+.head-search-box svg { width: 18px; height: 18px; flex: none; fill: currentColor; opacity: .7; }
+.head-search-box input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font: inherit; font-size: 15px; color: var(--ink); padding: 6px 0; text-overflow: ellipsis; }
+.head-search-box input::-webkit-search-cancel-button { display: none; }
+.search-ai-tag { flex: none; cursor: pointer; font: inherit; border: 1.5px solid transparent; border-radius: 999px; background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(90deg, #4285f4, #9b72cb, #d96570, #e3b85c) border-box; color: var(--ink); font-weight: 700; white-space: nowrap; padding: 5px 12px; font-size: 13px; }
+.search-ai-tag span { color: #9b72cb; }
+/* The container: it hangs from the header, under the search box. */
+.head-search-panel { position: absolute; z-index: 30; inset-block-start: calc(100% + 10px); inset-inline-start: 0; width: min(760px, 92vw); border-radius: 22px; box-shadow: 0 30px 70px -20px rgba(29, 22, 18, .55); animation: panel-drop .28s cubic-bezier(.2, .7, .2, 1); }
+.head-search-close { position: absolute; z-index: 1; inset-block-start: 12px; inset-inline-end: 12px; width: 32px; height: 32px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .12); color: var(--cream); font-size: 15px; cursor: pointer; }
+.head-search-panel .agent-voice { margin-inline-end: 40px; }
+.search-agent .agent-log { height: auto; max-height: min(56vh, 520px); min-height: 120px; }
+.search-agent .agent-cards { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+.search-agent .agent-actions { grid-column: 1 / -1; }
+.search-agent .agent-go { text-decoration: none; }
+/* While the search container is open, the floating assistant button steps aside: it is the same chat. */
+body:has(.head-search-panel) .agent-dock { display: none; }
+@keyframes panel-drop { from { opacity: 0; transform: translateY(-14px); } }
+@media (max-width: 760px) { .head-search { order: 5; flex-basis: 100%; max-width: none; } .head-search-panel { width: 100%; } }
 
 /* Admin dashboard: headline numbers, revenue over time, what sells and what is waiting. */
 .dash { display: grid; gap: 18px; margin-block: 18px 48px; }
@@ -1154,3 +1155,8 @@ html.a11y-grayscale { filter: grayscale(1); }
 .order-edit footer { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .order-edit footer b { margin-inline-end: auto; font-size: 18px; }
 @media (max-width: 640px) { .order-edit-line { grid-template-columns: 1fr 1fr auto; } .order-edit-line .grow { grid-column: 1 / -1; } }
+/* On phones the gallery's chips use the whole row, and its controls sit above the assistant's button. */
+@media (max-width: 900px) {
+  .showroom.hero.gallery .showroom-halls { max-width: calc(100% - 96px); }
+  .showroom.hero.gallery .showroom-nav, .showroom.hero.gallery .showroom-focus { inset-block-end: 84px; }
+}

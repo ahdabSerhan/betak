@@ -8,15 +8,18 @@ import { productRoute } from "../lib/routes";
 import { useShop } from "../state/ShopContext";
 import { buildShowroom, HALLS, PHOTO_Y, WALL_Z, type Stop } from "./scene";
 
-const EYE_HEIGHT = 1.75;
+const EYE_HEIGHT = 2.1;
+// The stretch of wall a hall view frames: from under the plaques to above the collection's name.
+const FRAME_HEIGHT = 4.1;
+const FRAME_Y = 2.2;
 const GLIDE_SPEED = 2.2;
 const AUTO_TOUR_MS = 6000;
 // The camera never backs away further than this, so photos stay large even on a narrow screen.
 const MAX_DISTANCE = 10.5;
 // A photo seen up close fills the view down to its plaque.
 const CLOSE_UP = { height: 3.7, y: PHOTO_Y - 0.2 };
-// Moving the pointer turns the view a little, like looking around.
-const GAZE = { x: 0.9, y: 0.35 };
+// Moving the pointer shifts the view only slightly, so the wall stays straight.
+const GAZE = { x: 0.22, y: 0.1 };
 // A press that moves less than this many pixels is a click, not a drag.
 const CLICK_SLOP = 6;
 // Dragging this far sideways walks to the next stop.
@@ -146,8 +149,8 @@ export default function Showroom() {
         return;
       }
       const at = (narrow ? showroom.photoStops : showroom.hallStops)[stop];
-      goal.position.set(at.x + gaze.x * GAZE.x, EYE_HEIGHT + gaze.y * GAZE.y, WALL_Z + distanceFor(at.width, 4.2));
-      goal.lookAt.set(at.x + gaze.x * GAZE.x * 2, PHOTO_Y + 0.25 + gaze.y * GAZE.y, WALL_Z);
+      goal.position.set(at.x + gaze.x * GAZE.x, EYE_HEIGHT + gaze.y * GAZE.y, WALL_Z + distanceFor(at.width, FRAME_HEIGHT));
+      goal.lookAt.set(at.x + gaze.x * GAZE.x, FRAME_Y + gaze.y * GAZE.y, WALL_Z);
     };
 
     const render = (now: number) => {

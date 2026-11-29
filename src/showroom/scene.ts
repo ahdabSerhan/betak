@@ -28,14 +28,14 @@ const PHOTOS_PER_HALL = 4;
 const PHOTO_SIZE = 2.5;
 const PHOTO_GAP = 0.5;
 const HALL_WIDTH = PHOTOS_PER_HALL * (PHOTO_SIZE + PHOTO_GAP) + 1.6;
-const HEIGHT = 4.4;
+const HEIGHT = 4.6;
 const DEPTH = 15;
 // The wall the photos hang on, and how high their centres are.
 export const WALL_Z = -4;
 export const PHOTO_Y = 2.15;
 const TITLE_Y = 3.85;
 const PLAQUE = { width: 2.5, height: 0.42 };
-const COLORS = { wall: 0xf4ede3, floor: 0xd8c6ad, ceiling: 0xfbf8f3, wood: 0x8a5a36, ink: "#2a1b12", accent: "#8a5a1c", frame: 0x2a1b12 };
+const COLORS = { wall: 0xf4ede3, floor: 0xd8c6ad, ceiling: 0xfbf8f3, wood: 0xc9b596, ink: "#2a1b12", accent: "#8a5a1c", frame: 0x2a1b12 };
 
 // The halls: every collection with products, showing its picks first.
 export const HALLS: Hall[] = CATEGORIES.map((category) => {
@@ -96,17 +96,10 @@ function addRoom(scene: THREE.Scene, length: number) {
   const wall = new THREE.Mesh(new THREE.PlaneGeometry(length + 8, HEIGHT), new THREE.MeshStandardMaterial({ color: COLORS.wall, roughness: 0.95 }));
   wall.position.set(centre, HEIGHT / 2, WALL_Z);
 
-  const skirting = new THREE.Mesh(new THREE.BoxGeometry(length + 8, 0.14, 0.05), new THREE.MeshStandardMaterial({ color: COLORS.wood, roughness: 0.6 }));
-  skirting.position.set(centre, 0.07, WALL_Z + 0.03);
+  const skirting = new THREE.Mesh(new THREE.BoxGeometry(length + 8, 0.1, 0.05), new THREE.MeshStandardMaterial({ color: COLORS.wood, roughness: 0.6 }));
+  skirting.position.set(centre, 0.05, WALL_Z + 0.03);
 
   scene.add(floor, ceiling, wall, skirting);
-
-  // A wooden fin between halls gives the long wall a rhythm.
-  for (let index = 0; index <= HALLS.length; index++) {
-    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.16, HEIGHT, 1.1), new THREE.MeshStandardMaterial({ color: COLORS.wood, roughness: 0.7 }));
-    fin.position.set(index * HALL_WIDTH, HEIGHT / 2, WALL_Z + 0.55);
-    scene.add(fin);
-  }
 
   scene.add(new THREE.HemisphereLight(0xffffff, 0xcdbb9f, 2.3));
   const sun = new THREE.DirectionalLight(0xfff3e0, 1.2);
@@ -123,7 +116,7 @@ function display(product: Product, loader: THREE.TextureLoader, spot: THREE.Text
   const photo = new THREE.Mesh(new THREE.PlaneGeometry(PHOTO_SIZE, PHOTO_SIZE), new THREE.MeshBasicMaterial({ map: texture, toneMapped: false }));
   photo.position.z = 0.05;
 
-  const frame = new THREE.Mesh(new THREE.BoxGeometry(PHOTO_SIZE + 0.1, PHOTO_SIZE + 0.1, 0.07), new THREE.MeshStandardMaterial({ color: COLORS.frame, roughness: 0.5 }));
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(PHOTO_SIZE + 0.06, PHOTO_SIZE + 0.06, 0.06), new THREE.MeshStandardMaterial({ color: COLORS.frame, roughness: 0.5 }));
   const glow = new THREE.Mesh(new THREE.PlaneGeometry(PHOTO_SIZE * 2, PHOTO_SIZE * 2.1), new THREE.MeshBasicMaterial({ map: spot, transparent: true, depthWrite: false }));
   glow.position.set(0, 0.2, -0.02);
 
