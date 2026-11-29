@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { CATEGORIES, isOnSale, PRODUCTS, type CategoryId, type Product } from "../data/catalog";
+import rawFocus from "../data/popouts.json";
 import { money } from "../lib/format";
 import { calm } from "../lib/motion";
 import { productHref } from "../lib/routes";
 import { useShop } from "../state/ShopContext";
+import { discountPercent } from "./ProductCard";
 
 // How many products one ring holds; more would make the cards too narrow to read.
 const PER_RING = 12;
@@ -16,6 +18,18 @@ const DRAG = 0.25;
 const CLICK_SLOP = 6;
 // Space between neighbouring cards, as a share of the card's width.
 const GAP = 1.14;
+
+// How far the ring is turned away when a collection opens, before it spins into place.
+const ENTRY_TURN = 70;
+
+// Where the furniture sits in each product photo, as [left, top, width, height] shares of the photo.
+const FOCUS: Record<string, number[] | undefined> = rawFocus;
+
+// The point a photo zooms in on: the middle of its furniture, or just below centre when that is unknown.
+function focusOf(product: Product): CSSProperties {
+  const [left, top, width, height] = FOCUS[product.id] ?? [0, 0.2, 1, 0.8];
+  return { "--focus-x": `${(left + width / 2) * 100}%`, "--focus-y": `${(top + height / 2) * 100}%` } as CSSProperties;
+}
 
 const mod = (value: number, size: number) => ((value % size) + size) % size;
 
@@ -49,7 +63,7 @@ function RingZoom({ product, onClose }: { product: Product; onClose: () => void 
       <div className="modal" onClick={(event) => event.target === event.currentTarget && onClose()}>
         <div className="ring-zoom" role="dialog" aria-modal="true" aria-label={nameOf(product)}>
           <button className="close" ref={close} onClick={onClose} aria-label={t.close}>✕</button>
-          <img src={product.image} alt={nameOf(product)} />
+          <div className="ring-zoom-photo" style={focusOf(product)}><img src={product.image} alt={nameOf(product)} /></div>
           <div className="ring-zoom-bar">
             <div>
               <b>{nameOf(product)}</b>
@@ -80,13 +94,16 @@ export function HeroRing() {
   const closeZoom = useCallback(() => setZoomed(null), []);
   const ring = useRef<HTMLDivElement>(null);
   // The ring's turn lives outside React state, so a frame of spinning does not re-render the cards.
-  const spin = useRef({ angle: 0, target: null as number | null, held: false, dragging: false, moved: false, startX: 0, startAngle: 0 });
+  const spin = useRef({ angle: calm() ? 0 : ENTRY_TURN, target: 0 as number | null, held: false, dragging: false, moved: false, startX: 0, startAngle: 0 });
 
   const products = useMemo(() => PRODUCTS.filter((product) => product.category === category).slice(0, PER_RING), [category]);
   const step = 360 / products.length;
   // The ring's radius in card widths, so neighbouring cards sit side by side with a small gap.
   const radius = (0.5 / Math.tan(Math.PI / products.length)) * GAP;
   const shown = products[Math.min(front, products.length - 1)];
+  // The photo behind the ring: the front product's, blurred. The one before it stays underneath while the new one fades in.
+  const [backdrop, setBackdrop] = useState({ under: shown.image, over: shown.image });
+  useEffect(() => setBackdrop((last) => (last.over === shown.image ? last : { under: last.over, over: shown.image })), [shown.image]);
 
   // Turns the ring the short way round until the given card faces the visitor.
   const bringToFront = (index: number) => {
@@ -96,8 +113,9 @@ export function HeroRing() {
   };
 
   const openCategory = (id: CategoryId) => {
-    spin.current.angle = 0;
-    spin.current.target = null;
+    // The new ring starts turned away and spins into place, unless the visitor asked for less motion.
+    spin.current.angle = calm() ? 0 : ENTRY_TURN;
+    spin.current.target = 0;
     setFront(0);
     setCategory(id);
   };
@@ -174,8 +192,10 @@ export function HeroRing() {
       onFocus={() => { spin.current.held = true; }}
       onBlur={() => { spin.current.held = false; }}
     >
+      <img className="ring-backdrop" src={backdrop.under} alt="" />
+      <img className="ring-backdrop over" key={backdrop.over} src={backdrop.over} alt="" />
       <div className="ring-copy">
-        <h1>{t.ringTitle}</h1>
+        <h1>{t.ringTitle} <em>{t.ringAccent}</em></h1>
         <p>{t.ringHint}</p>
       </div>
 
@@ -191,13 +211,14 @@ export function HeroRing() {
             <button
               key={product.id}
               className={index === front ? "ring-card front" : "ring-card"}
-              style={{ "--i": index } as CSSProperties}
+              style={{ "--i": index, ...focusOf(product) } as CSSProperties}
               onClick={() => enlarge(index)}
               onFocus={() => bringToFront(index)}
               aria-current={index === front}
-              aria-label={nameOf(product)}
             >
-              <img src={product.image} alt="" draggable={false} />
+              {/* The photo's alt text names the button, together with the discount when there is one. */}
+              <img src={product.image} alt={nameOf(product)} draggable={false} />
+              {isOnSale(product) && <span className="ring-sale">-{discountPercent(product)}%</span>}
             </button>
           ))}
         </div>
