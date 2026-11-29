@@ -215,10 +215,10 @@ export function HeroRing() {
               onClick={() => enlarge(index)}
               onFocus={() => bringToFront(index)}
               aria-current={index === front}
-              aria-label={nameOf(product)}
             >
-              <img src={product.image} alt="" draggable={false} />
-              {isOnSale(product) && <span className="ring-sale" aria-hidden="true">-{discountPercent(product)}%</span>}
+              {/* The photo's alt text names the button, together with the discount when there is one. */}
+              <img src={product.image} alt={nameOf(product)} draggable={false} />
+              {isOnSale(product) && <span className="ring-sale">-{discountPercent(product)}%</span>}
             </button>
           ))}
         </div>
