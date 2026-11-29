@@ -5,6 +5,7 @@ import { askAgent, type ChatMessage } from "../lib/agent";
 import { roomTotal, type Piece } from "../lib/designer";
 import { money } from "../lib/format";
 import { href, productHref } from "../lib/routes";
+import { canListen, listen } from "../lib/voice";
 import { useShop, type AgentTurn } from "../state/ShopContext";
 import { pageLabel } from "./AgentWidget";
 
@@ -68,6 +69,8 @@ export function HeaderSearch({ route }: { route: string }) {
   const [open, setOpen] = useState(false);
   const [thinking, setThinking] = useState(false);
   const [offline, setOffline] = useState(false);
+  const [listening, setListening] = useState(false);
+  const stopListening = useRef<() => void>(() => undefined);
   const box = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const thread = useRef<HTMLDivElement>(null);
@@ -96,6 +99,20 @@ export function HeaderSearch({ route }: { route: string }) {
     setOffline(reply.source === "rules");
     setThinking(false);
   };
+
+  // The words appear in the box while the visitor talks; the finished sentence is asked.
+  const toggleMic = () => {
+    if (listening) return stopListening.current();
+    setListening(true);
+    stopListening.current = listen(lang, (text, final) => {
+      setQuery(text);
+      show();
+      if (final) void ask(text);
+    }, () => setListening(false));
+  };
+
+  // The microphone is let go when the search leaves the page.
+  useEffect(() => () => stopListening.current(), []);
 
   const onSubmit = (text: string) => (event: FormEvent) => {
     event.preventDefault();
@@ -137,7 +154,12 @@ export function HeaderSearch({ route }: { route: string }) {
       <form className="head-search-box" onSubmit={onSubmit(query)} role="search">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4a6.5 6.5 0 0 1 5.2 10.4l4.4 4.4-1.4 1.4-4.4-4.4A6.5 6.5 0 1 1 10.5 4Zm0 2a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9Z" /></svg>
         <label className="sr-only" htmlFor="site-search">{t.search.label}</label>
-        <input id="site-search" ref={input} type="search" value={query} onChange={(event) => { setQuery(event.target.value); show(); }} onFocus={show} placeholder={t.search.aiPlaceholder} autoComplete="off" />
+        <input id="site-search" ref={input} type="search" value={query} onChange={(event) => { setQuery(event.target.value); show(); }} onFocus={show} placeholder={listening ? t.agentListening : t.search.aiPlaceholder} autoComplete="off" />
+        {canListen() && (
+          <button type="button" className={listening ? "search-mic on" : "search-mic"} onClick={toggleMic} aria-pressed={listening} aria-label={listening ? t.agentMicStop : t.search.mic} title={listening ? t.agentMicStop : t.search.mic}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1a7 7 0 0 0 6-6.9h-2Z" /></svg>
+          </button>
+        )}
         <button className="search-ai-tag" aria-label={`${t.search.ai}: ${t.search.go}`}><span aria-hidden="true">✦</span> {t.search.ai}</button>
       </form>
 
