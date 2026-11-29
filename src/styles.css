@@ -429,8 +429,10 @@ header.site { background: rgba(255, 255, 255, .82); backdrop-filter: blur(14px) 
 @media (max-width: 760px) { .reel-lamp { width: 150px; translate: -50% -68%; } .showroom:has(.reel) .showroom-copy { inset-block-start: 66px; } }
 @keyframes reel-zoom { from { transform: scale(1.02); } to { transform: scale(1.2) translateY(-1.5%); } }
 @media (prefers-reduced-motion: reduce) { .reel-scene.on, .reel-scene.in { animation: none; } }
+/* The header's button to the showroom; the copy around it lets clicks through to the scene. */
+.showroom-jump { pointer-events: auto; margin-block-start: 6px; }
 /* The 3D showroom in its own section: an invitation first, the room once the visitor enters. */
-.showroom.tour { border-radius: 24px; height: clamp(420px, 70vh, 680px); }
+.showroom.tour { scroll-margin-top: 150px; border-radius: 24px; height: clamp(420px, 70vh, 680px); }
 .showroom.tour:not(.open) { height: clamp(260px, 38vh, 360px); }
 .tour-invite { position: absolute; z-index: 2; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; text-align: center; }
 .tour-invite p { color: #e4d8c5; max-width: 560px; margin: 0; }

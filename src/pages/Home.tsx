@@ -12,7 +12,7 @@ import SplitText from "../components/bits/SplitText";
 import { PRODUCTS } from "../data/catalog";
 import { useShop } from "../state/ShopContext";
 import { asset } from "../lib/asset";
-import { calm, smallScreen } from "../lib/motion";
+import { calm, scrollToElement, smallScreen } from "../lib/motion";
 import { href } from "../lib/routes";
 
 const FEATURED = PRODUCTS.filter((product) => product.featured);
@@ -26,6 +26,7 @@ export function Home() {
   const marquee = [...t.values, ...t.values, ...t.values, ...t.values];
   const hero = useRef<HTMLElement>(null);
   const [touring, setTouring] = useState(false);
+  const tour = useRef<HTMLDivElement>(null);
   // The featured cards slide in sideways on wide screens; on phones they only fade up, so swiping the row stays steady.
   const phone = smallScreen();
 
@@ -47,6 +48,7 @@ export function Home() {
         <div className="showroom-copy">
           <SplitText tag="h1" text={t.heroTitle} splitType="words" effect="blur" trigger="load" delay={70} duration={1} textAlign="start" />
           <p>{t.heroText}</p>
+          <button type="button" className="btn gold small showroom-jump" onClick={() => scrollToElement(tour.current)}>✦ {t.showroomLabel}</button>
         </div>
         <div className="showroom-prompt"><DesignerPrompt /></div>
       </section>
@@ -63,7 +65,7 @@ export function Home() {
       </section>
 
       <section className="block wrap flush-top">
-        <div className={`showroom tour ${touring ? "open" : ""}`}>
+        <div className={`showroom tour ${touring ? "open" : ""}`} ref={tour}>
           {touring ? <Suspense fallback={null}><Showroom /></Suspense> : (
             <>
               <img className="showroom-still" src={asset("img/hero1.webp")} alt="" loading="lazy" />
