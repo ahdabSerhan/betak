@@ -14,16 +14,19 @@ const SCENES: { photo: string; to: SceneTarget }[] = [
   { photo: "img/hero2.webp", to: "designer" },
   { photo: "img/banner_sideboards.webp", to: "sideboards" },
 ];
-const SCENE_MS = 5200;
-const WIPE_SECONDS = 1.3;
-// The wipe's edge travels from before the frame to past it, so its soft band fully leaves the photo.
-const WIPE = { from: -20, to: 125 };
+const SCENE_MS = 4200;
+// The curtain hangs from the lamp above the header and swings between these angles (180 is straight down).
+const SWING = { right: 62, left: 298, seconds: 1.7 };
+// The next scene shows from the curtain's trailing edge, this far behind its middle.
+const TRAIL_ANGLE = 6;
 
-// A cinematic header: each scene pushes in slowly, then the next one is wiped in across it with a soft edge.
+// A cinematic header, seen as if from under a hanging lamp: each scene pushes in slowly, then a curtain swings
+// across like a pendulum and the next scene appears behind it.
 // onScene tells the page which scene is showing, so its text can lead to the right place.
 export function HeroReel({ onScene }: { onScene: (to: SceneTarget) => void }) {
   const { t, lang } = useShop();
   const reel = useRef<HTMLDivElement>(null);
+  const swings = useRef(0);
   const [scene, setScene] = useState(0);
   // The scene being wiped in, or null between changes.
   const [next, setNext] = useState<number | null>(null);
@@ -36,14 +39,21 @@ export function HeroReel({ onScene }: { onScene: (to: SceneTarget) => void }) {
     onScene(SCENES[index].to);
     // With less motion the scene simply changes.
     if (calm()) return setScene(index);
-    const edge = { value: WIPE.from };
-    host.style.setProperty("--edge", `${edge.value}%`);
+    // Each swing goes the other way, like a pendulum.
+    const toLeft = swings.current++ % 2 === 0;
+    const angle = { value: toLeft ? SWING.right : SWING.left };
+    const place = () => {
+      host.style.setProperty("--curtain", `${angle.value - 180}deg`);
+      host.style.setProperty("--edge", `${angle.value + (toLeft ? -TRAIL_ANGLE : TRAIL_ANGLE)}deg`);
+    };
+    host.classList.toggle("back", !toLeft);
+    place();
     setNext(index);
-    gsap.to(edge, {
-      value: WIPE.to,
-      duration: WIPE_SECONDS,
-      ease: "power2.inOut",
-      onUpdate: () => host.style.setProperty("--edge", `${edge.value}%`),
+    gsap.to(angle, {
+      value: toLeft ? SWING.left : SWING.right,
+      duration: SWING.seconds,
+      ease: "sine.inOut",
+      onUpdate: place,
       onComplete: () => {
         setScene(index);
         setNext(null);
@@ -62,10 +72,14 @@ export function HeroReel({ onScene }: { onScene: (to: SceneTarget) => void }) {
   const active = next ?? scene;
 
   return (
-    <div className="reel" ref={reel}>
+    <div className={`reel ${next !== null ? "swinging" : ""}`} ref={reel}>
       {SCENES.map(({ photo }, index) => (
         <img className={`reel-scene ${index === scene ? "on" : index === next ? "in" : ""}`} src={asset(photo)} alt="" loading={index === 0 ? "eager" : "lazy"} key={photo} />
       ))}
+      {/* Sunlight drifting across the room, the curtain, and the lamp it hangs from. */}
+      <span className="reel-sun" aria-hidden="true" />
+      <span className="reel-curtain" aria-hidden="true"><i /></span>
+      <span className="reel-lamp" aria-hidden="true" />
       <div className="reel-bar">
         <div className="reel-steps" role="group" aria-label={t.collections}>
           {SCENES.map(({ to }, index) => (
