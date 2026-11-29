@@ -1323,3 +1323,5 @@ body:has(.find) .agent-dock { display: none; }
   .ring-copy { order: -3; }
 }
 @media (prefers-reduced-motion: reduce) { .ring-stage { animation: none; } }
+/* Dragging a product in the floor showroom must not scroll the page sideways, but a vertical swipe still scrolls. */
+.floor-canvas { touch-action: pan-y; }

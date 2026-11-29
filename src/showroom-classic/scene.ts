@@ -23,7 +23,7 @@ export interface Showroom {
   dispose: () => void;
 }
 
-const ZONE_WIDTH = 14;
+export const ZONE_WIDTH = 14;
 const DEPTH = 12;
 const HEIGHT = 4;
 const BACK = -DEPTH / 2;
@@ -160,7 +160,8 @@ function addLights(scene: THREE.Scene, length: number) {
   });
 }
 
-export function buildShowroom(): Showroom {
+// `furnished` false leaves the floors empty, for the showroom that stands real product photos on them.
+export function buildShowroom(furnished = true): Showroom {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x1d1612);
   scene.fog = new THREE.Fog(0x1d1612, 16, 46);
@@ -177,7 +178,7 @@ export function buildShowroom(): Showroom {
   ZONES.forEach((zone, index) => {
     const room = new THREE.Group();
     room.position.x = index * ZONE_WIDTH;
-    zone.furnish(room);
+    if (furnished) zone.furnish(room);
     movables.push(...room.children.filter((piece) => piece instanceof THREE.Group && piece.position.y === 0));
 
     const products = zone.productIds.map(productById).filter((product): product is Product => Boolean(product));

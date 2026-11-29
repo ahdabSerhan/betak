@@ -21,15 +21,17 @@ import { href } from "../lib/routes";
 const FEATURED = PRODUCTS.filter((product) => product.featured);
 
 // Which header the home page shows. Change this one word to try another:
+// "floor" is yesterday's 3D showroom with real product photos standing on the floor, to drag and choose;
 // "ring" is product photos turning in a 3D ring that the visitor spins; "film" is wide room photos that fade into each other, with a dot on each product; "catalogue" is the open book
 // whose pages turn; "room" is the room that furnishes itself as the visitor chooses;
 // "gallery" is the 3D gallery that glides through every collection; "showroom" is the first 3D showroom, with
 // furniture to move and turn.
-const HEADER: "ring" | "film" | "catalogue" | "room" | "gallery" | "showroom" = "ring";
+const HEADER: "floor" | "ring" | "film" | "catalogue" | "room" | "gallery" | "showroom" = "floor";
 
 // three.js is heavy, so the 3D headers load on their own after the page shows.
 const Showroom = lazy(() => import("../showroom/Showroom"));
 const ClassicShowroom = lazy(() => import("../showroom-classic/Showroom"));
+const FloorShowroom = lazy(() => import("../showroom-floor/Showroom"));
 
 export function Home() {
   const { t } = useShop();
@@ -52,7 +54,17 @@ export function Home() {
 
   return (
     <>
-      {HEADER === "ring" ? <HeroRing /> : HEADER === "film" ? <HeroFilm /> : HEADER === "room" ? <HeroRoom /> : HEADER === "showroom" ? (
+      {HEADER === "floor" ? (
+        <section className="showroom" ref={hero}>
+          <img className="showroom-still" src={asset("img/hero1.webp")} alt="" />
+          <Suspense fallback={null}><FloorShowroom /></Suspense>
+          <div className="showroom-copy">
+            <span className="eyebrow">✦ {t.showroomLabel}</span>
+            <SplitText tag="h1" text={t.heroTitle} splitType="words" effect="blur" trigger="load" delay={70} duration={1} textAlign="start" />
+            <p>{t.showroomFloorHint}</p>
+          </div>
+        </section>
+      ) : HEADER === "ring" ? <HeroRing /> : HEADER === "film" ? <HeroFilm /> : HEADER === "room" ? <HeroRoom /> : HEADER === "showroom" ? (
         <section className="showroom" ref={hero}>
           <img className="showroom-still" src={asset("img/hero1.webp")} alt="" />
           <Suspense fallback={null}><ClassicShowroom /></Suspense>
