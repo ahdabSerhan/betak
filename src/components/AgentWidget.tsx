@@ -53,15 +53,28 @@ export function Suggestions({ pieces, onLeave }: { pieces: Piece[]; onLeave?: ()
   );
 }
 
-// Floating chat with the store's AI agent. It stays open while the visitor moves between pages.
-export function AgentWidget({ viewing, route }: { viewing?: Product; route: string }) {
-  const { t, lang, nameOf, agentOpen, openAgent, closeAgent, agentPrompt, clearAgentPrompt, agentTurns: turns, setAgentTurns: setTurns, agentRoom, setAgentRoom, agentBrief, setAgentBrief, showInRoom, setRoomPhoto } = useShop();
+interface AgentChatProps {
+  route: string;
+  // The product the visitor is looking at, or the one the buddy was talking about.
+  viewing?: Product;
+  focus?: Product;
+  // Inside the search panel: the chat answers as a search, starts with the visitor's search, and has no window of its own.
+  search?: boolean;
+  firstQuestion?: string;
+  onClose: () => void;
+  // Runs when an answer's action moves the visitor on, so the search panel can close.
+  onLeave?: () => void;
+}
+
+// The conversation with the store's AI agent: its answers, product suggestions and the box to write in.
+// The floating chat and the AI search both show this same chat, with the same conversation.
+export function AgentChat({ route, viewing, focus, search = false, firstQuestion, onClose, onLeave }: AgentChatProps) {
+  const { t, lang, nameOf, agentOpen, closeAgent, agentPrompt, clearAgentPrompt, agentTurns: turns, setAgentTurns: setTurns, agentRoom, setAgentRoom, agentBrief, setAgentBrief, showInRoom, setRoomPhoto } = useShop();
   const [draft, setDraft] = useState("");
   const [thinking, setThinking] = useState(false);
   const [offline, setOffline] = useState(false);
-  // The product the buddy was talking about when the visitor opened the chat.
-  const [focus, setFocus] = useState<Product>();
   const about = viewing ?? focus;
+  const input = useRef<HTMLInputElement>(null);
   const log = useRef<HTMLDivElement>(null);
   // Voice: the visitor can talk instead of typing, and hear the answers.
   const [readAloud, setReadAloud] = usePersistentState("betak.voice", false);
@@ -81,7 +94,7 @@ export function AgentWidget({ viewing, route }: { viewing?: Product; route: stri
 
     const messages = history.map(({ role, content }) => ({ role, content }));
     const dimensions = { wall: agentBrief.wall ?? DEFAULT_ROOM.wall, depth: agentBrief.depth ?? DEFAULT_ROOM.depth };
-    const reply = await askAgent(messages, { pieces: agentRoom ?? [], budget: agentBrief.budget ?? DEFAULT_BUDGET, dimensions, lang, viewing: about, route });
+    const reply = await askAgent(messages, { pieces: agentRoom ?? [], budget: agentBrief.budget ?? DEFAULT_BUDGET, dimensions, lang, viewing: about, route, search });
     setTurns([...history, { role: "assistant", content: reply.message, pieces: reply.pieces ?? undefined, page: reply.page && reply.page !== route ? reply.page : undefined }]);
     setOffline(reply.source === "rules");
     if (readAloud || askedByVoice.current) speak(reply.message, lang);
@@ -95,10 +108,18 @@ export function AgentWidget({ viewing, route }: { viewing?: Product; route: stri
 
   // A prompt typed elsewhere on the site (the home page box) is sent when the chat opens.
   useEffect(() => {
-    if (!agentPrompt) return;
+    if (!agentPrompt || search) return;
     clearAgentPrompt();
     void send(agentPrompt, true);
   });
+
+  // In the search panel the chat starts with what the visitor searched for, and the cursor waits in its box.
+  useEffect(() => {
+    if (firstQuestion) void send(firstQuestion);
+    if (search) input.current?.focus();
+    // Sent once, when the chat appears.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     log.current?.scrollTo({ top: log.current.scrollHeight, behavior: "smooth" });
@@ -107,6 +128,7 @@ export function AgentWidget({ viewing, route }: { viewing?: Product; route: stri
   // "Design my room" always starts the designer from its first step.
   const startDesigner = () => {
     setAgentRoom(null);
+    onLeave?.();
     closeAgent();
     navigate("designer");
   };
@@ -115,11 +137,13 @@ export function AgentWidget({ viewing, route }: { viewing?: Product; route: stri
   const onPhoto = (photo: string) => {
     setRoomPhoto(photo);
     setTurns([...turns, { role: "user", content: `📷 ${t.photoSent}` }, { role: "assistant", content: t.photoReply }]);
+    onLeave?.();
     showInRoom(agentRoom ?? buildRoom("living", "medium", agentBrief.budget ?? DEFAULT_BUDGET, NO_TASTE));
   };
 
   // Opens the page the agent pointed to; on a phone the chat steps aside so the page is visible.
   const goTo = (page: string) => {
+    onLeave?.();
     navigate(page);
     if (smallScreen()) closeAgent();
   };
@@ -157,30 +181,22 @@ export function AgentWidget({ viewing, route }: { viewing?: Product; route: stri
     void send(draft);
   };
 
-  if (!agentOpen) {
-    const open = (product?: Product) => {
-      setFocus(product);
-      openAgent();
-    };
-    return <AgentBuddy route={route} onOpen={open} />;
-  }
-
   return (
-    <section className="agent agent-panel" aria-label={t.agentTitle}>
+    <section className={search ? "agent search-agent" : "agent agent-panel"} aria-label={t.agentTitle}>
       <header className="agent-head">
         <span className="agent-dot" />
         <b>{t.agentTitle}</b>
         {canSpeak() && <button className="agent-voice" onClick={toggleReadAloud} aria-pressed={readAloud} aria-label={t.agentReadAloud} title={t.agentReadAloud}>{readAloud ? "🔊" : "🔈"}</button>}
-        <button className="agent-close" onClick={closeAgent} aria-label={t.close}>✕</button>
+        {!search && <button className="agent-close" onClick={onClose} aria-label={t.close}>✕</button>}
       </header>
       <button className="agent-design" onClick={startDesigner}>✦ {t.agentDesign}</button>
       <div className="agent-log" ref={log} aria-live="polite">
-        <p className="bubble assistant">{t.agentHello}</p>
+        {!search && <p className="bubble assistant">{t.agentHello}</p>}
         {focus && !viewing && <p className="agent-about">{t.agentAbout(nameOf(focus))}</p>}
         {turns.map((turn, index) => (
           <div className="agent-turn" key={index}>
             <p className={`bubble ${turn.role}`}>{turn.content}</p>
-            {turn.pieces && <Suggestions pieces={turn.pieces} />}
+            {turn.pieces && <Suggestions pieces={turn.pieces} onLeave={onLeave} />}
             {turn.page && (
               <button className="agent-go" onClick={() => goTo(turn.page!)}>
                 {t.agentGo}: {pageLabel(turn.page, t, lang)} <span aria-hidden="true">{lang === "he" ? "←" : "→"}</span>
@@ -189,7 +205,7 @@ export function AgentWidget({ viewing, route }: { viewing?: Product; route: stri
           </div>
         ))}
         {thinking && <p className="bubble assistant thinking">{t.agentThinking}<i /><i /><i /></p>}
-        {turns.length === 0 && !thinking && (
+        {turns.length === 0 && !thinking && !search && (
           <div className="chips">
             {chips.map((suggestion) => <button className="chip" onClick={() => void send(suggestion)} key={suggestion}>{suggestion}</button>)}
           </div>
@@ -204,9 +220,25 @@ export function AgentWidget({ viewing, route }: { viewing?: Product; route: stri
           </button>
         )}
         <label className="sr-only" htmlFor="agent-input">{t.agentPlaceholder}</label>
-        <input id="agent-input" value={draft} onChange={(event) => setDraft(event.target.value)} placeholder={listening ? t.agentListening : t.agentPlaceholder} autoComplete="off" />
+        <input id="agent-input" ref={input} value={draft} onChange={(event) => setDraft(event.target.value)} placeholder={listening ? t.agentListening : t.agentPlaceholder} autoComplete="off" />
         <button className="btn gold" disabled={thinking || !draft.trim()}>{t.agentSend}</button>
       </form>
     </section>
   );
+}
+
+// Floating chat with the store's AI agent. It stays open while the visitor moves between pages.
+export function AgentWidget({ viewing, route }: { viewing?: Product; route: string }) {
+  const { agentOpen, openAgent, closeAgent } = useShop();
+  // The product the buddy was talking about when the visitor opened the chat.
+  const [focus, setFocus] = useState<Product>();
+
+  if (!agentOpen) {
+    const open = (product?: Product) => {
+      setFocus(product);
+      openAgent();
+    };
+    return <AgentBuddy route={route} onOpen={open} />;
+  }
+  return <AgentChat route={route} viewing={viewing} focus={focus} onClose={closeAgent} />;
 }
