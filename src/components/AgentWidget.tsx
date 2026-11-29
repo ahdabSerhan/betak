@@ -26,20 +26,18 @@ export function pageLabel(route: string, t: ReturnType<typeof useShop>["t"], lan
 }
 
 // The products of one answer, with actions to buy them or see them together in 3D.
-// onLeave runs when an action moves the visitor on (to a product, the cart or the room), so a dialog around it can close.
-export function Suggestions({ pieces, onLeave }: { pieces: Piece[]; onLeave?: () => void }) {
+function Suggestions({ pieces }: { pieces: Piece[] }) {
   const { t, nameOf, addToCart, openCart, showInRoom } = useShop();
 
   const addAll = () => {
     pieces.forEach((piece) => addToCart(piece.product.id, piece.quantity));
-    onLeave?.();
     openCart();
   };
 
   return (
     <div className="agent-cards">
       {pieces.map(({ product, quantity }) => (
-        <a className="agent-card" href={productHref(product)} onClick={onLeave} key={product.id}>
+        <a className="agent-card" href={productHref(product)} key={product.id}>
           <img src={product.image} alt="" />
           <span>{nameOf(product)}{quantitySuffix(quantity)}</span>
           <b className="price">{money(product.price * quantity)}</b>
@@ -47,7 +45,7 @@ export function Suggestions({ pieces, onLeave }: { pieces: Piece[]; onLeave?: ()
       ))}
       <div className="agent-actions">
         <button className="btn gold small" onClick={addAll}>{t.agentAddAll} · {money(roomTotal(pieces))}</button>
-        <button className="btn ghost small" onClick={() => { onLeave?.(); showInRoom(pieces); }}>✦ {t.agentSeeRoom}</button>
+        <button className="btn ghost small" onClick={() => showInRoom(pieces)}>✦ {t.agentSeeRoom}</button>
       </div>
     </div>
   );
@@ -58,23 +56,17 @@ interface AgentChatProps {
   // The product the visitor is looking at, or the one the buddy was talking about.
   viewing?: Product;
   focus?: Product;
-  // Inside the search panel: the chat answers as a search, starts with the visitor's search, and has no window of its own.
-  search?: boolean;
-  firstQuestion?: string;
   onClose: () => void;
-  // Runs when an answer's action moves the visitor on, so the search panel can close.
-  onLeave?: () => void;
 }
 
 // The conversation with the store's AI agent: its answers, product suggestions and the box to write in.
-// The floating chat and the AI search both show this same chat, with the same conversation.
-export function AgentChat({ route, viewing, focus, search = false, firstQuestion, onClose, onLeave }: AgentChatProps) {
+// The AI search adds to the same conversation, so each shows what was asked in the other.
+export function AgentChat({ route, viewing, focus, onClose }: AgentChatProps) {
   const { t, lang, nameOf, agentOpen, closeAgent, agentPrompt, clearAgentPrompt, agentTurns: turns, setAgentTurns: setTurns, agentRoom, setAgentRoom, agentBrief, setAgentBrief, showInRoom, setRoomPhoto } = useShop();
   const [draft, setDraft] = useState("");
   const [thinking, setThinking] = useState(false);
   const [offline, setOffline] = useState(false);
   const about = viewing ?? focus;
-  const input = useRef<HTMLInputElement>(null);
   const log = useRef<HTMLDivElement>(null);
   // Voice: the visitor can talk instead of typing, and hear the answers.
   const [readAloud, setReadAloud] = usePersistentState("betak.voice", false);
@@ -94,7 +86,7 @@ export function AgentChat({ route, viewing, focus, search = false, firstQuestion
 
     const messages = history.map(({ role, content }) => ({ role, content }));
     const dimensions = { wall: agentBrief.wall ?? DEFAULT_ROOM.wall, depth: agentBrief.depth ?? DEFAULT_ROOM.depth };
-    const reply = await askAgent(messages, { pieces: agentRoom ?? [], budget: agentBrief.budget ?? DEFAULT_BUDGET, dimensions, lang, viewing: about, route, search });
+    const reply = await askAgent(messages, { pieces: agentRoom ?? [], budget: agentBrief.budget ?? DEFAULT_BUDGET, dimensions, lang, viewing: about, route });
     setTurns([...history, { role: "assistant", content: reply.message, pieces: reply.pieces ?? undefined, page: reply.page && reply.page !== route ? reply.page : undefined }]);
     setOffline(reply.source === "rules");
     if (readAloud || askedByVoice.current) speak(reply.message, lang);
@@ -108,18 +100,10 @@ export function AgentChat({ route, viewing, focus, search = false, firstQuestion
 
   // A prompt typed elsewhere on the site (the home page box) is sent when the chat opens.
   useEffect(() => {
-    if (!agentPrompt || search) return;
+    if (!agentPrompt) return;
     clearAgentPrompt();
     void send(agentPrompt, true);
   });
-
-  // In the search panel the chat starts with what the visitor searched for, and the cursor waits in its box.
-  useEffect(() => {
-    if (firstQuestion) void send(firstQuestion);
-    if (search) input.current?.focus();
-    // Sent once, when the chat appears.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   useEffect(() => {
     log.current?.scrollTo({ top: log.current.scrollHeight, behavior: "smooth" });
@@ -128,7 +112,6 @@ export function AgentChat({ route, viewing, focus, search = false, firstQuestion
   // "Design my room" always starts the designer from its first step.
   const startDesigner = () => {
     setAgentRoom(null);
-    onLeave?.();
     closeAgent();
     navigate("designer");
   };
@@ -137,13 +120,11 @@ export function AgentChat({ route, viewing, focus, search = false, firstQuestion
   const onPhoto = (photo: string) => {
     setRoomPhoto(photo);
     setTurns([...turns, { role: "user", content: `📷 ${t.photoSent}` }, { role: "assistant", content: t.photoReply }]);
-    onLeave?.();
     showInRoom(agentRoom ?? buildRoom("living", "medium", agentBrief.budget ?? DEFAULT_BUDGET, NO_TASTE));
   };
 
   // Opens the page the agent pointed to; on a phone the chat steps aside so the page is visible.
   const goTo = (page: string) => {
-    onLeave?.();
     navigate(page);
     if (smallScreen()) closeAgent();
   };
@@ -182,21 +163,21 @@ export function AgentChat({ route, viewing, focus, search = false, firstQuestion
   };
 
   return (
-    <section className={search ? "agent search-agent" : "agent agent-panel"} aria-label={t.agentTitle}>
+    <section className="agent agent-panel" aria-label={t.agentTitle}>
       <header className="agent-head">
         <span className="agent-dot" />
         <b>{t.agentTitle}</b>
         {canSpeak() && <button className="agent-voice" onClick={toggleReadAloud} aria-pressed={readAloud} aria-label={t.agentReadAloud} title={t.agentReadAloud}>{readAloud ? "🔊" : "🔈"}</button>}
-        {!search && <button className="agent-close" onClick={onClose} aria-label={t.close}>✕</button>}
+        <button className="agent-close" onClick={onClose} aria-label={t.close}>✕</button>
       </header>
       <button className="agent-design" onClick={startDesigner}>✦ {t.agentDesign}</button>
       <div className="agent-log" ref={log} aria-live="polite">
-        {!search && <p className="bubble assistant">{t.agentHello}</p>}
+        <p className="bubble assistant">{t.agentHello}</p>
         {focus && !viewing && <p className="agent-about">{t.agentAbout(nameOf(focus))}</p>}
         {turns.map((turn, index) => (
           <div className="agent-turn" key={index}>
             <p className={`bubble ${turn.role}`}>{turn.content}</p>
-            {turn.pieces && <Suggestions pieces={turn.pieces} onLeave={onLeave} />}
+            {turn.pieces && <Suggestions pieces={turn.pieces} />}
             {turn.page && (
               <button className="agent-go" onClick={() => goTo(turn.page!)}>
                 {t.agentGo}: {pageLabel(turn.page, t, lang)} <span aria-hidden="true">{lang === "he" ? "←" : "→"}</span>
@@ -205,7 +186,7 @@ export function AgentChat({ route, viewing, focus, search = false, firstQuestion
           </div>
         ))}
         {thinking && <p className="bubble assistant thinking">{t.agentThinking}<i /><i /><i /></p>}
-        {turns.length === 0 && !thinking && !search && (
+        {turns.length === 0 && !thinking && (
           <div className="chips">
             {chips.map((suggestion) => <button className="chip" onClick={() => void send(suggestion)} key={suggestion}>{suggestion}</button>)}
           </div>
@@ -220,7 +201,7 @@ export function AgentChat({ route, viewing, focus, search = false, firstQuestion
           </button>
         )}
         <label className="sr-only" htmlFor="agent-input">{t.agentPlaceholder}</label>
-        <input id="agent-input" ref={input} value={draft} onChange={(event) => setDraft(event.target.value)} placeholder={listening ? t.agentListening : t.agentPlaceholder} autoComplete="off" />
+        <input id="agent-input" value={draft} onChange={(event) => setDraft(event.target.value)} placeholder={listening ? t.agentListening : t.agentPlaceholder} autoComplete="off" />
         <button className="btn gold" disabled={thinking || !draft.trim()}>{t.agentSend}</button>
       </form>
     </section>
