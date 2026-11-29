@@ -2,7 +2,7 @@ import { lazy, Suspense, useRef, useState } from "react";
 import { useGSAP } from "@gsap/react";
 import { gsap } from "gsap";
 import { CategoryBento } from "../components/CategoryBento";
-import { HeroReel, type SceneTarget } from "../components/HeroReel";
+import { HeroBook } from "../components/HeroBook";
 import { Dialog } from "../components/Dialog";
 import { DesignerPrompt } from "../components/DesignerPrompt";
 import { ProductCard } from "../components/ProductCard";
@@ -10,7 +10,7 @@ import { Reveal } from "../components/Reveal";
 import AnimatedContent from "../components/bits/AnimatedContent";
 import Magnet from "../components/bits/Magnet";
 import SplitText from "../components/bits/SplitText";
-import { CATEGORIES, PRODUCTS } from "../data/catalog";
+import { PRODUCTS } from "../data/catalog";
 import { useShop } from "../state/ShopContext";
 import { asset } from "../lib/asset";
 import { calm, smallScreen } from "../lib/motion";
@@ -22,10 +22,7 @@ const FEATURED = PRODUCTS.filter((product) => product.featured);
 const Showroom = lazy(() => import("../showroom/Showroom"));
 
 export function Home() {
-  const { t, lang } = useShop();
-  // Where the scene now showing in the header leads.
-  const [sceneTo, setSceneTo] = useState<SceneTarget>("sofas");
-  const sceneName = sceneTo === "designer" ? t.tryDesigner : CATEGORIES.find((item) => item.id === sceneTo)![lang];
+  const { t } = useShop();
   // The list is doubled so the marquee can loop without a gap.
   const marquee = [...t.values, ...t.values, ...t.values, ...t.values];
   const hero = useRef<HTMLElement>(null);
@@ -53,16 +50,16 @@ export function Home() {
         </Dialog>
       )}
       <section className="showroom hero" ref={hero}>
-        <HeroReel onScene={setSceneTo} />
+        <img className="hero-table" src={asset("img/hero1.webp")} alt="" />
         <div className="showroom-copy">
           <SplitText tag="h1" text={t.heroTitle} splitType="words" effect="blur" trigger="load" delay={70} duration={1} textAlign="start" />
           <p>{t.heroText}</p>
           <div className="hero-actions">
-            {/* The first button follows the scene on screen. */}
-            <a className="btn gold" href={href(sceneTo)} key={sceneTo}>{sceneName} <span aria-hidden="true">{lang === "he" ? "←" : "→"}</span></a>
+            <a className="btn gold" href={href("sofas")}>{t.shopSofas}</a>
             <button type="button" className="btn light" onClick={() => setTouring(true)}>✦ {t.showroomLabel}</button>
           </div>
         </div>
+        <HeroBook />
         <div className="showroom-prompt"><DesignerPrompt /></div>
       </section>
 

@@ -412,58 +412,64 @@ header.site { background: rgba(255, 255, 255, .82); backdrop-filter: blur(14px) 
 .showroom-still { object-fit: cover; opacity: .35; }
 .showroom-canvas canvas { display: block; animation: fade 1.2s ease both; }
 .showroom::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(rgba(29, 22, 18, .78), transparent 34%, transparent 62%, rgba(29, 22, 18, .82)); }
-/* The header reel, seen from under a hanging lamp: scenes push in slowly, and a curtain swings across to change them. */
-.reel { --pivot: -9%; --curtain: -118deg; --edge: 56deg; }
-.reel, .reel-scene { position: absolute; inset: 0; width: 100%; height: 100%; }
-.reel-scene { object-fit: cover; visibility: hidden; }
-/* The shown scene and the one being uncovered share one animation, so the push-in never restarts between them. */
-.reel-scene.on, .reel-scene.in { visibility: visible; animation: reel-zoom 9s cubic-bezier(.2, .6, .3, 1) both; }
-/* The next scene is uncovered around the lamp, behind the curtain's trailing edge. */
-.reel-scene.in { z-index: 1; -webkit-mask-image: conic-gradient(from 0deg at 50% var(--pivot), #000 calc(var(--edge) - 5deg), transparent var(--edge)); mask-image: conic-gradient(from 0deg at 50% var(--pivot), #000 calc(var(--edge) - 5deg), transparent var(--edge)); }
-.reel.back .reel-scene.in { -webkit-mask-image: conic-gradient(from 0deg at 50% var(--pivot), transparent var(--edge), #000 calc(var(--edge) + 5deg)); mask-image: conic-gradient(from 0deg at 50% var(--pivot), transparent var(--edge), #000 calc(var(--edge) + 5deg)); }
-/* Soft bands of sunlight that drift slowly, as through a window. */
-.reel-sun { position: absolute; inset: -20%; z-index: 1; pointer-events: none; mix-blend-mode: soft-light; opacity: .55; background: repeating-linear-gradient(115deg, rgba(255, 236, 200, 0) 0 7%, rgba(255, 236, 200, .55) 9% 12%, rgba(255, 236, 200, 0) 14% 21%); animation: reel-sun 16s ease-in-out infinite alternate; }
-/* The curtain: out of focus in the foreground, narrow at the lamp and wide at the floor, turning around the lamp. */
-.reel-curtain { position: absolute; z-index: 2; top: var(--pivot); left: 50%; width: 96vmax; height: 200vmax; margin-left: -48vmax; pointer-events: none; visibility: hidden; transform-origin: 50% 0; transform: rotate(var(--curtain)); filter: blur(14px); }
-.reel-curtain i { display: block; width: 100%; height: 100%; clip-path: polygon(46.5% 0, 53.5% 0, 78% 100%, 22% 100%); background: linear-gradient(rgba(182, 118, 62, .55), rgba(20, 10, 5, 0) 55%), linear-gradient(90deg, #1c0f08 22%, #6b3d22 34%, #3a2013 43%, #7a4827 50%, #3a2013 57%, #6b3d22 66%, #1c0f08 78%); }
-.reel.swinging .reel-curtain { visibility: visible; }
-/* The lamp: a polished gold ring, lit from one side, a little out of focus. */
-.reel-lamp { position: absolute; z-index: 2; top: 0; left: 50%; width: clamp(240px, 32vw, 500px); aspect-ratio: 1; translate: -50% -66%; border-radius: 50%; pointer-events: none; background: radial-gradient(closest-side, transparent 66%, rgba(60, 34, 10, .9) 67%, transparent 68%), conic-gradient(from 200deg, #7a4d1e, #f4d99a 14%, #c9953f 26%, #8a5a24 40%, #f8e6b4 55%, #b8812f 70%, #6d431a 86%, #7a4d1e); -webkit-mask-image: radial-gradient(closest-side, transparent 66%, #000 67.5%, #000 98%, transparent 100%); mask-image: radial-gradient(closest-side, transparent 66%, #000 67.5%, #000 98%, transparent 100%); filter: blur(.6px) drop-shadow(0 14px 26px rgba(0, 0, 0, .5)); }
-@keyframes reel-sun { from { transform: translateX(-4%); } to { transform: translateX(4%); } }
-/* Thin progress lines, one per scene, along the bottom edge. */
-.reel-bar { position: absolute; z-index: 3; inset-block-end: 0; inset-inline: 0; display: flex; align-items: center; gap: 12px; padding: 0 max(20px, calc((100% - var(--wrap)) / 2 + 20px)) 14px; }
-.reel-steps { flex: 1; display: flex; gap: 8px; }
-.reel-steps button { flex: 1; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; display: grid; align-items: center; }
-.reel-steps i { display: block; height: 3px; border-radius: 3px; background: rgba(255, 255, 255, .35); overflow: hidden; position: relative; }
-.reel-steps i::after { content: ""; position: absolute; inset: 0; background: #fff; transform: scaleX(0); transform-origin: var(--from, left); }
-[dir="rtl"] .reel-steps i::after { --from: right; }
-.reel-steps button[aria-pressed="true"] i::after { transform: scaleX(1); }
-.reel-steps button.filling i::after { animation: reel-fill 5.9s linear both; }
-.reel-pause { width: 30px; height: 30px; flex: none; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .4); background: rgba(29, 22, 18, .45); color: #fff; font-size: 10px; cursor: pointer; }
-@keyframes reel-zoom { from { transform: scale(1.02); } to { transform: scale(1.16) translateY(-1%); } }
-@keyframes reel-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-@media (prefers-reduced-motion: reduce) { .reel-scene.on, .reel-scene.in, .reel-sun, .reel-steps button.filling i::after { animation: none; } }
-/* The home header: the photo stays clear, and the text sits on a soft shade at its own side. */
-.showroom.hero { height: clamp(540px, calc(100dvh - 164px), 780px); }
-.showroom.hero::after { background: linear-gradient(to left, rgba(29, 22, 18, .78), rgba(29, 22, 18, .35) 42%, transparent 68%), linear-gradient(transparent 55%, rgba(29, 22, 18, .7)); }
-[dir="ltr"] .showroom.hero::after { background: linear-gradient(to right, rgba(29, 22, 18, .78), rgba(29, 22, 18, .35) 42%, transparent 68%), linear-gradient(transparent 55%, rgba(29, 22, 18, .7)); }
-.showroom.hero .showroom-copy { inset-block-start: 50%; translate: 0 -62%; max-width: min(520px, calc(100% - 40px)); gap: 16px; }
-.showroom.hero .showroom-copy h1 { font-size: clamp(34px, 4.6vw, 62px); }
-.showroom.hero .showroom-copy p { font-size: 17px; line-height: 1.6; max-width: 440px; }
+/* The home header: an open catalogue on a table, beside the headline. The table is the store's own room photo, far out of focus. */
+.showroom.hero { height: clamp(600px, calc(100dvh - 164px), 820px); }
+.hero-table { position: absolute; inset: -6%; width: 112%; height: 112%; object-fit: cover; filter: blur(22px) brightness(.42) saturate(1.1); }
+.showroom.hero::after { background: radial-gradient(120% 90% at 50% 40%, transparent 40%, rgba(15, 9, 5, .6)); }
+.showroom.hero .showroom-copy { inset-block-start: 46%; translate: 0 -60%; max-width: min(440px, 40%); gap: 16px; }
+.showroom.hero .showroom-copy h1 { font-size: clamp(32px, 3.8vw, 54px); }
+.showroom.hero .showroom-copy p { font-size: 17px; line-height: 1.6; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: 10px; pointer-events: auto; margin-block-start: 6px; }
-.hero-actions .btn.gold { animation: rise .45s ease both; }
 .btn.light { background: rgba(255, 255, 255, .12); color: #fff; border: 1px solid rgba(255, 255, 255, .55); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 .btn.light:hover { background: rgba(255, 255, 255, .24); }
-.showroom.hero .showroom-prompt { inset-block-end: 50px; }
-/* One row of suggestions keeps the header calm. */
-.showroom.hero .showroom-prompt .chips { flex-wrap: nowrap; overflow: hidden; max-width: 100%; }
-.showroom.hero .showroom-prompt .chip { flex: none; white-space: nowrap; }
-.showroom.hero .showroom-copy { translate: 0 -72%; }
-@media (max-width: 760px) {
-  .showroom.hero::after { background: linear-gradient(rgba(29, 22, 18, .72), rgba(29, 22, 18, .25) 46%, rgba(29, 22, 18, .78)); }
-  .showroom.hero .showroom-copy { inset-block-start: 92px; translate: none; gap: 12px; }
-  .reel-lamp { width: 210px; translate: -50% -72%; }
-  .showroom.hero .showroom-copy p { font-size: 15px; }
+.showroom.hero .showroom-prompt { inset-block-end: 22px; }
+.showroom.hero .showroom-prompt .chips { display: none; }
+/* The catalogue: two pages lying open, seen at an angle, with a leaf that turns over the spine. */
+.book-stage { --page: clamp(170px, 24vw, 370px); position: absolute; z-index: 2; inset-block-start: 44%; inset-inline-end: max(28px, calc((100% - var(--wrap)) / 2 + 28px)); translate: 0 -54%; display: grid; justify-items: center; gap: 18px; perspective: 1900px; }
+.book { position: relative; display: flex; width: calc(var(--page) * 2); height: calc(var(--page) * 1.36); transform: rotateX(24deg) rotateZ(-4deg); transform-style: preserve-3d; }
+/* The book's shadow on the table (a filter here would flatten the turning leaf). */
+.book::before { content: ""; position: absolute; inset: 4% -2% -6%; background: rgba(0, 0, 0, .55); filter: blur(26px); transform: translateZ(-1px); }
+[dir="rtl"] .book { transform: rotateX(24deg) rotateZ(4deg); }
+.book-page { position: relative; width: var(--page); height: 100%; background: #f8f2e7; color: #2a1b12; overflow: hidden; }
+/* The paper darkens toward the spine, where the pages bend into the binding. */
+.book-page::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to left, rgba(60, 40, 20, .28), transparent 16%); }
+.book > .book-page:last-of-type::after, .book-page.front::after { background: linear-gradient(to right, rgba(60, 40, 20, .28), transparent 16%); }
+[dir="rtl"] .book-page::after { background: linear-gradient(to right, rgba(60, 40, 20, .28), transparent 16%); }
+[dir="rtl"] .book > .book-page:last-of-type::after, [dir="rtl"] .book-page.front::after { background: linear-gradient(to left, rgba(60, 40, 20, .28), transparent 16%); }
+.book > .book-page:first-child { border-start-start-radius: 4px; border-end-start-radius: 4px; }
+.book > .book-page:last-of-type { border-start-end-radius: 4px; border-end-end-radius: 4px; }
+/* The leaf lies over the photo page and turns around the spine; its back carries the next text page. */
+.book-leaf { position: absolute; inset-block: 0; inset-inline-end: 0; width: var(--page); transform-style: preserve-3d; transform-origin: left center; animation: leaf-turn 1.5s cubic-bezier(.45, .05, .25, 1) both; }
+[dir="rtl"] .book-leaf { transform-origin: right center; animation-name: leaf-turn-rtl; }
+.book-leaf .book-page { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.book-leaf .back { transform: rotateY(180deg); }
+@keyframes leaf-turn { from { transform: rotateY(0); } 50% { transform: rotateY(-90deg) skewY(-3deg); } to { transform: rotateY(-180deg); } }
+@keyframes leaf-turn-rtl { from { transform: rotateY(0); } 50% { transform: rotateY(90deg) skewY(3deg); } to { transform: rotateY(180deg); } }
+.book-photo, .book-photo img { display: block; width: 100%; height: 100%; }
+.book-photo img { object-fit: cover; }
+.book-text { height: 100%; display: flex; flex-direction: column; gap: calc(var(--page) * .028); padding: calc(var(--page) * .075); font-size: calc(var(--page) * .042); line-height: 1.5; }
+.book-logo { width: 38%; align-self: center; margin-block-end: calc(var(--page) * .02); }
+.book-collection { color: #8a5a1c; font-weight: 700; letter-spacing: .06em; font-size: .85em; }
+.book-text h2 { font-size: calc(var(--page) * .078); line-height: 1.15; color: #2a1b12; }
+.book-about { margin: 0; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; color: #5a4a3c; }
+.book-price { margin: 0; display: flex; align-items: baseline; gap: .6em; font-size: 1.25em; }
+.book-price .was { font-size: .75em; }
+.book-shots { margin-block-start: auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(var(--page) * .025); }
+.book-shots img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 3px; }
+.book-open { color: #8a5a1c; font-weight: 700; text-decoration: none; }
+.book-open:hover { text-decoration: underline; }
+.book-controls { display: flex; align-items: center; gap: 10px; color: var(--cream); font-weight: 600; direction: ltr; }
+.book-controls .round { width: 34px; height: 34px; font-size: 13px; }
+@media (prefers-reduced-motion: reduce) { .book-leaf { animation-duration: .01s; } }
+@media (max-width: 900px) {
+  .showroom.hero { height: auto; min-height: 0; display: grid; gap: 22px; padding: 26px 16px 20px; }
+  .showroom.hero .showroom-copy, .book-stage, .showroom.hero .showroom-prompt { position: relative; inset: auto; translate: none; max-width: none; }
+  .book-stage { --page: min(45vw, 250px); justify-self: center; order: -1; margin-block: 6px 2px; }
+  .showroom.hero .showroom-copy p { display: none; }
+  .showroom.hero .showroom-copy h1 { font-size: 30px; }
+  .book-about, .book-shots { display: none; }
+  .book-text { font-size: calc(var(--page) * .058); justify-content: center; }
+  .book-text h2 { font-size: calc(var(--page) * .1); }
 }
 /* The invitation to the 3D showroom on the home page. */
 .showroom.tour { border-radius: 24px; height: clamp(260px, 38vh, 360px); }
