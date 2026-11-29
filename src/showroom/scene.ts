@@ -1,194 +1,176 @@
-// Builds the showroom: one long gallery with a living, a bedroom and a dining zone.
+// Builds the showroom: one bright gallery with a hall for each collection and the store's own product photos on its wall.
 import * as THREE from "three";
-import { productById, type Product } from "../data/catalog";
-import type { RoomKey } from "../lib/designer";
-import { armchair, bed, bench, coffeeTables, diningSet, floorLamp, MATERIALS, nightstand, pendant, plant, rug, sideboard, slatWall, sofa } from "./furniture";
+import { CATEGORIES, productsIn, type Category, type Product } from "../data/catalog";
 
-export interface Zone {
-  key: RoomKey;
-  // Product photos hung on this zone's back wall.
-  productIds: number[];
-  furnish: (zone: THREE.Group) => void;
+export interface Hall {
+  category: Category;
+  products: Product[];
+}
+
+// A place the camera stops at: a whole hall, or one photo.
+export interface Stop {
+  hall: number;
+  x: number;
+  // How much of the wall must fit in the view, in metres.
+  width: number;
 }
 
 export interface Showroom {
   scene: THREE.Scene;
-  // Clickable product photos; each carries its product in userData.
+  // Clickable product photos; each carries its product and its place on the wall in userData.
   displays: THREE.Mesh[];
-  // Furniture standing on the floor, which visitors can drag and turn.
-  movables: THREE.Object3D[];
-  // How far from its zone's centre a piece may be dragged.
-  floor: { x: number; back: number; front: number };
-  zoneCentre: (index: number) => number;
+  hallStops: Stop[];
+  photoStops: Stop[];
   dispose: () => void;
 }
 
-const ZONE_WIDTH = 14;
-const DEPTH = 12;
-const HEIGHT = 4;
-const BACK = -DEPTH / 2;
-const DISPLAY_SIZE = 1.9;
-const DISPLAY_HEIGHT = 2.15;
+const PHOTOS_PER_HALL = 4;
+const PHOTO_SIZE = 2.5;
+const PHOTO_GAP = 0.5;
+const HALL_WIDTH = PHOTOS_PER_HALL * (PHOTO_SIZE + PHOTO_GAP) + 1.6;
+const HEIGHT = 4.4;
+const DEPTH = 15;
+// The wall the photos hang on, and how high their centres are.
+export const WALL_Z = -4;
+export const PHOTO_Y = 2.15;
+const TITLE_Y = 3.85;
+const PLAQUE = { width: 2.5, height: 0.42 };
+const COLORS = { wall: 0xf4ede3, floor: 0xd8c6ad, ceiling: 0xfbf8f3, wood: 0x8a5a36, ink: "#2a1b12", accent: "#8a5a1c", frame: 0x2a1b12 };
 
-const place = (object: THREE.Object3D, x: number, z: number, turn = 0) => {
-  object.position.x = x;
-  object.position.z = z;
-  object.rotation.y = turn;
-  return object;
-};
+// The halls: every collection with products, showing its picks first.
+export const HALLS: Hall[] = CATEGORIES.map((category) => {
+  const products = [...productsIn(category.id)].sort((a, b) => Number(b.featured) - Number(a.featured));
+  return { category, products: products.slice(0, PHOTOS_PER_HALL) };
+}).filter((hall) => hall.products.length > 0);
 
-export const ZONES: Zone[] = [
-  {
-    key: "living",
-    productIds: [1682, 1865, 2028, 1829],
-    furnish: (zone) => zone.add(
-      rug(5, 3.4), place(sofa(3), 0, -1.5), place(coffeeTables(), -0.2, 0.3), place(armchair(), -3, 0.2, 0.9),
-      place(armchair(), 3, 0.2, -0.9), place(floorLamp(), 2.2, -2.1), place(plant(), -5.6, BACK + 0.8),
-    ),
-  },
-  {
-    key: "bedroom",
-    productIds: [2002, 2020, 2022, 1975],
-    furnish: (zone) => zone.add(
-      rug(4.6, 3.6), place(bed(), 0, -1.6), place(nightstand(), -1.5, -2.5), place(nightstand(), 1.5, -2.5),
-      place(bench(), 0, 0.1), place(armchair(), 3.4, 0.6, -1), place(plant(), 5.6, BACK + 0.8),
-    ),
-  },
-  {
-    key: "dining",
-    productIds: [1831, 1850, 1805, 2035],
-    furnish: (zone) => {
-      const lamp = pendant();
-      lamp.position.set(0, HEIGHT, -0.6);
-      zone.add(place(rug(4.4, 4.4), 0, -0.6), place(diningSet(), 0, -0.6), place(sideboard(), -4.6, -1.5, Math.PI / 2), place(plant(), 5.6, BACK + 0.8), place(floorLamp(), -5.4, 1.8), lamp);
-    },
-  },
-];
+// Text drawn on a canvas, as a texture; the canvas is wide so the letters stay sharp up close.
+function textTexture(lines: { text: string; font: string; color: string }[], width: number, height: number, rtl: boolean) {
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext("2d")!;
+  context.direction = rtl ? "rtl" : "ltr";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  lines.forEach(({ text, font, color }, index) => {
+    context.font = font;
+    context.fillStyle = color;
+    context.fillText(text, width / 2, (height * (index + 0.5)) / lines.length, width - 24);
+  });
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 8;
+  return texture;
+}
 
-function wall(width: number, height: number, look: THREE.Material) {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, 0.3), look);
-  mesh.position.y = height / 2;
-  mesh.receiveShadow = true;
-  mesh.castShadow = true;
+// Lettering is drawn after the wall's light pools and leaves no mark of its own, so only the letters show.
+function label(texture: THREE.Texture, width: number, height: number) {
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, toneMapped: false, fog: false }));
+  mesh.renderOrder = 2;
   return mesh;
 }
 
-// A soft pool of light painted on the wall behind each photo.
-function lightPoolTexture() {
+// A soft pool of light on the wall behind each photo, like a gallery spotlight.
+function spotTexture() {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 256;
   const context = canvas.getContext("2d")!;
-  const gradient = context.createRadialGradient(128, 96, 10, 128, 128, 128);
-  gradient.addColorStop(0, "rgba(255, 226, 176, 0.75)");
-  gradient.addColorStop(1, "rgba(255, 226, 176, 0)");
+  const gradient = context.createRadialGradient(128, 110, 10, 128, 128, 128);
+  gradient.addColorStop(0, "rgba(255, 244, 222, 0.9)");
+  gradient.addColorStop(1, "rgba(255, 244, 222, 0)");
   context.fillStyle = gradient;
   context.fillRect(0, 0, 256, 256);
   return new THREE.CanvasTexture(canvas);
 }
 
-function display(product: Product, loader: THREE.TextureLoader, pool: THREE.Texture) {
+function addRoom(scene: THREE.Scene, length: number) {
+  const centre = length / 2;
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(length + 8, DEPTH), new THREE.MeshStandardMaterial({ color: COLORS.floor, roughness: 0.55 }));
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.set(centre, 0, WALL_Z + DEPTH / 2);
+
+  const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(length + 8, DEPTH), new THREE.MeshBasicMaterial({ color: COLORS.ceiling, toneMapped: false }));
+  ceiling.rotation.x = Math.PI / 2;
+  ceiling.position.set(centre, HEIGHT, WALL_Z + DEPTH / 2);
+
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(length + 8, HEIGHT), new THREE.MeshStandardMaterial({ color: COLORS.wall, roughness: 0.95 }));
+  wall.position.set(centre, HEIGHT / 2, WALL_Z);
+
+  const skirting = new THREE.Mesh(new THREE.BoxGeometry(length + 8, 0.14, 0.05), new THREE.MeshStandardMaterial({ color: COLORS.wood, roughness: 0.6 }));
+  skirting.position.set(centre, 0.07, WALL_Z + 0.03);
+
+  scene.add(floor, ceiling, wall, skirting);
+
+  // A wooden fin between halls gives the long wall a rhythm.
+  for (let index = 0; index <= HALLS.length; index++) {
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.16, HEIGHT, 1.1), new THREE.MeshStandardMaterial({ color: COLORS.wood, roughness: 0.7 }));
+    fin.position.set(index * HALL_WIDTH, HEIGHT / 2, WALL_Z + 0.55);
+    scene.add(fin);
+  }
+
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xcdbb9f, 2.3));
+  const sun = new THREE.DirectionalLight(0xfff3e0, 1.2);
+  sun.position.set(centre - 8, 9, 10);
+  scene.add(sun);
+}
+
+// One product on the wall: its photo in a thin frame, lit from above, with a name and price plaque under it.
+function display(product: Product, loader: THREE.TextureLoader, spot: THREE.Texture, name: string, price: string, rtl: boolean) {
   const texture = loader.load(product.image);
   texture.colorSpace = THREE.SRGBColorSpace;
-  // The photo lights itself, so it reads clearly from anywhere in the room.
-  const photo = new THREE.Mesh(new THREE.PlaneGeometry(DISPLAY_SIZE, DISPLAY_SIZE), new THREE.MeshBasicMaterial({ map: texture, toneMapped: false }));
-  photo.userData.product = product;
-  photo.position.z = 0.04;
+  texture.anisotropy = 8;
+  // The photo lights itself, so its colours are exactly the catalog's.
+  const photo = new THREE.Mesh(new THREE.PlaneGeometry(PHOTO_SIZE, PHOTO_SIZE), new THREE.MeshBasicMaterial({ map: texture, toneMapped: false }));
+  photo.position.z = 0.05;
 
-  const frame = new THREE.Mesh(new THREE.BoxGeometry(DISPLAY_SIZE + 0.12, DISPLAY_SIZE + 0.12, 0.06), MATERIALS.dark);
-  const glow = new THREE.Mesh(new THREE.PlaneGeometry(DISPLAY_SIZE * 2.4, DISPLAY_SIZE * 2.4), new THREE.MeshBasicMaterial({ map: pool, transparent: true, depthWrite: false }));
-  glow.position.z = -0.02;
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(PHOTO_SIZE + 0.1, PHOTO_SIZE + 0.1, 0.07), new THREE.MeshStandardMaterial({ color: COLORS.frame, roughness: 0.5 }));
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(PHOTO_SIZE * 2, PHOTO_SIZE * 2.1), new THREE.MeshBasicMaterial({ map: spot, transparent: true, depthWrite: false }));
+  glow.position.set(0, 0.2, -0.02);
+
+  const plaque = label(textTexture([
+    { text: name, font: "600 50px Assistant, Arial, sans-serif", color: COLORS.ink },
+    { text: price, font: "700 46px Assistant, Arial, sans-serif", color: COLORS.accent },
+  ], 1024, 172, rtl), PLAQUE.width, PLAQUE.height);
+  plaque.position.set(0, -PHOTO_SIZE / 2 - 0.1 - PLAQUE.height / 2, 0.03);
 
   const group = new THREE.Group();
-  group.add(glow, frame, photo);
+  group.add(glow, frame, photo, plaque);
   return { group, photo };
 }
 
-function addArchitecture(scene: THREE.Scene, length: number) {
-  const centre = length / 2 - ZONE_WIDTH / 2;
-  const plaster = new THREE.MeshStandardMaterial({ color: 0xe9dfd0, roughness: 0.95 });
-  const accent = new THREE.MeshStandardMaterial({ color: 0x9a5b45, roughness: 0.9 });
-
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(length + 6, DEPTH + 6), new THREE.MeshStandardMaterial({ color: 0xcfc6b8, roughness: 0.32 }));
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.x = centre;
-  floor.receiveShadow = true;
-
-  const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(length + 6, DEPTH + 6), MATERIALS.dark);
-  ceiling.rotation.x = Math.PI / 2;
-  ceiling.position.set(centre, HEIGHT, 0);
-
-  const back = wall(length, HEIGHT, plaster);
-  back.position.set(centre, HEIGHT / 2, BACK - 0.15);
-
-  scene.add(floor, ceiling, back);
-
-  // End walls are wood slats; the walls between zones stop halfway so the next room shows.
-  for (const [x, turn] of [[-ZONE_WIDTH / 2, Math.PI / 2], [length - ZONE_WIDTH / 2, -Math.PI / 2]]) {
-    const end = wall(DEPTH, HEIGHT, MATERIALS.dark);
-    end.position.x = x;
-    end.rotation.y = Math.PI / 2;
-    const slats = slatWall(DEPTH, HEIGHT);
-    slats.position.x = x + Math.sign(turn) * 0.2;
-    slats.rotation.y = turn;
-    scene.add(end, slats);
-  }
-  for (let index = 1; index < ZONES.length; index++) {
-    const divider = wall(DEPTH * 0.45, HEIGHT, accent);
-    divider.rotation.y = Math.PI / 2;
-    divider.position.set(index * ZONE_WIDTH - ZONE_WIDTH / 2, HEIGHT / 2, BACK + DEPTH * 0.225);
-    scene.add(divider);
-  }
-}
-
-function addLights(scene: THREE.Scene, length: number) {
-  scene.add(new THREE.HemisphereLight(0xfff1dc, 0x4a3a2c, 1.1));
-
-  const sun = new THREE.DirectionalLight(0xfff0dd, 2.2);
-  sun.position.set(length / 2 - ZONE_WIDTH / 2 - 6, 9, 8);
-  sun.target.position.set(length / 2 - ZONE_WIDTH / 2, 0, -2);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.bias = -0.0005;
-  Object.assign(sun.shadow.camera, { left: -length / 2 - 2, right: length / 2 + 2, top: 10, bottom: -10, near: 1, far: 30 });
-  scene.add(sun, sun.target);
-
-  // One warm lamp per zone gives each room its own glow.
-  ZONES.forEach((_, index) => {
-    const lamp = new THREE.PointLight(0xffc98a, 28, 13, 1.6);
-    lamp.position.set(index * ZONE_WIDTH + 2.2, 2.6, -1.6);
-    scene.add(lamp);
-  });
-}
-
-export function buildShowroom(): Showroom {
+// nameOf and priceOf give the words on the plaques, in the visitor's language.
+export function buildShowroom(lang: "he" | "en", nameOf: (product: Product) => string, priceOf: (product: Product) => string): Showroom {
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x1d1612);
-  scene.fog = new THREE.Fog(0x1d1612, 16, 46);
+  scene.background = new THREE.Color(COLORS.ceiling);
+  scene.fog = new THREE.Fog(COLORS.ceiling, 26, 60);
 
-  const length = ZONES.length * ZONE_WIDTH;
+  const rtl = lang === "he";
   const loader = new THREE.TextureLoader();
-  const pool = lightPoolTexture();
+  const spot = spotTexture();
   const displays: THREE.Mesh[] = [];
-  const movables: THREE.Object3D[] = [];
+  const hallStops: Stop[] = [];
+  const photoStops: Stop[] = [];
 
-  addArchitecture(scene, length);
-  addLights(scene, length);
+  addRoom(scene, HALLS.length * HALL_WIDTH);
 
-  ZONES.forEach((zone, index) => {
-    const room = new THREE.Group();
-    room.position.x = index * ZONE_WIDTH;
-    zone.furnish(room);
-    movables.push(...room.children.filter((piece) => piece instanceof THREE.Group && piece.position.y === 0));
+  HALLS.forEach((hall, index) => {
+    const centre = index * HALL_WIDTH + HALL_WIDTH / 2;
+    hallStops.push({ hall: index, x: centre, width: HALL_WIDTH - 0.6 });
 
-    const products = zone.productIds.map(productById).filter((product): product is Product => Boolean(product));
-    const spacing = (ZONE_WIDTH - 2.4) / products.length;
-    products.forEach((product, slot) => {
-      const { group, photo } = display(product, loader, pool);
-      group.position.set((slot - (products.length - 1) / 2) * spacing, DISPLAY_HEIGHT, BACK + 0.05);
-      room.add(group);
+    const title = label(textTexture([{ text: hall.category[lang], font: "700 110px 'Frank Ruhl Libre', Georgia, serif", color: COLORS.ink }], 2048, 190, rtl), 7, 0.65);
+    title.position.set(centre, TITLE_Y, WALL_Z + 0.03);
+    scene.add(title);
+
+    hall.products.forEach((product, slot) => {
+      const { group, photo } = display(product, loader, spot, nameOf(product), priceOf(product), rtl);
+      // In Hebrew the first product hangs on the right, the way the wall is read.
+      const place = (slot - (hall.products.length - 1) / 2) * (PHOTO_SIZE + PHOTO_GAP) * (rtl ? -1 : 1);
+      group.position.set(centre + place, PHOTO_Y, WALL_Z + 0.04);
+      scene.add(group);
+      photo.userData = { product, stop: photoStops.length };
       displays.push(photo);
+      photoStops.push({ hall: index, x: centre + place, width: PHOTO_SIZE + 0.7 });
     });
-    scene.add(room);
   });
 
   const dispose = () => scene.traverse((object) => {
@@ -201,6 +183,5 @@ export function buildShowroom(): Showroom {
     });
   });
 
-  const floor = { x: ZONE_WIDTH / 2 - 0.6, back: BACK + 0.7, front: 3.4 };
-  return { scene, displays, movables, floor, zoneCentre: (index) => index * ZONE_WIDTH, dispose };
+  return { scene, displays, hallStops, photoStops, dispose };
 }

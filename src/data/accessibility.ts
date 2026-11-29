@@ -64,7 +64,7 @@ export const ACCESSIBILITY: Record<Lang, Statement> = {
         title: "חלקים שאינם נגישים במלואם",
         paragraphs: ["למרות מאמצינו, ייתכן שחלקים מסוימים באתר עדיין אינם נגישים במלואם:"],
         items: [
-          "אולם התצוגה בתלת-ממד בדף הבית: הזזת רהיטים וסיבובם נעשים בעכבר או במגע בלבד. כל המוצרים שבו מוצגים גם ברשימות המוצרים הרגילות באתר.",
+          "אולם התצוגה בתלת-ממד: המעבר בין הקולקציות והמוצרים נעשה גם בכפתורים, אבל לחיצה על תמונה בתוך האולם נעשית בעכבר או במגע בלבד. כל המוצרים שבו מוצגים גם ברשימות המוצרים הרגילות באתר.",
           "הזזת רהיטים בכלי \"עצבו חדר\" נעשית בעכבר או במגע. הגדלה, סיבוב, החלפה והסרה של פריט אפשריות גם מהכפתורים שלו, ורשימת הפריטים שבחדר מוצגת גם כטקסט.",
           "מודל התלת-ממד של מוצר מסתובב בגרירה בלבד. אותו מוצר מוצג גם בתמונות רגילות.",
           "שיחה עם העוזר הדיגיטלי מבוססת בינה מלאכותית, וייתכן שתשובותיו לא יהיו מדויקות תמיד.",
@@ -127,7 +127,7 @@ export const ACCESSIBILITY: Record<Lang, Statement> = {
         title: "Parts that are not fully accessible",
         paragraphs: ["Despite our efforts, some parts of the site may not yet be fully accessible:"],
         items: [
-          "The 3D showroom on the home page: moving and turning furniture works with a mouse or touch only. Every product in it also appears in the regular product lists.",
+          "The 3D showroom: moving between collections and products also works with buttons, but clicking a photo inside the room works with a mouse or touch only. Every product in it also appears in the regular product lists.",
           "Moving furniture in the room designer works with a mouse or touch. Resizing, turning, swapping and removing a piece also work from its buttons, and the list of pieces in the room is shown as text too.",
           "A product's 3D model turns by dragging only. The same product is also shown in regular photos.",
           "The assistant chat is powered by AI, and its answers may not always be accurate.",

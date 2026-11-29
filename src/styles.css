@@ -462,6 +462,14 @@ header.site { background: rgba(255, 255, 255, .82); backdrop-filter: blur(14px) 
 .sheet:has(> .tour-room) { grid-template-columns: minmax(0, 1fr); width: min(1280px, 100%); border-radius: 20px; }
 .showroom.tour-room { grid-column: 1 / -1; height: min(86dvh, 820px); }
 .sheet:has(> .tour-room) > .close { z-index: 4; background: rgba(29, 22, 18, .7); color: var(--cream); }
+/* The gallery is bright, so it has no dark veil; its collection chips sit in one row that scrolls sideways. */
+.showroom.tour-room { background: #fbf8f3; }
+.showroom.tour-room::after { display: none; }
+.showroom-halls { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; max-width: calc(100% - 110px); padding: 2px; }
+.showroom-halls::-webkit-scrollbar { display: none; }
+.showroom-halls .chip { flex: none; white-space: nowrap; }
+.showroom.tour-room .showroom-nav { direction: inherit; padding-inline: 12px; }
+.showroom.tour-room .showroom-focus { flex-wrap: wrap; justify-content: center; white-space: normal; max-width: calc(100% - 24px); border-radius: 22px; }
 .showroom.tour-room .showroom-nav, .showroom.tour-room .showroom-focus:not(.showroom-edit) { inset-block-end: 24px; }
 .showroom-copy, .showroom-prompt, .showroom-nav, .showroom-tip { position: absolute; z-index: 2; }
 .showroom-copy { inset-block-start: 34px; inset-inline-start: max(20px, calc((100% - var(--wrap)) / 2 + 20px)); max-width: min(560px, calc(100% - 40px)); display: grid; gap: 10px; justify-items: start; pointer-events: none; }
@@ -550,14 +558,12 @@ header.site { background: rgba(255, 255, 255, .82); backdrop-filter: blur(14px) 
 /* ---------- Agent widget: a launcher pill that opens a chat panel, on every page ---------- */
 /* The closed assistant is a small character: it walks to the product the visitor looks at, and talks in a speech bubble. */
 @keyframes buddy-bob { 50% { translate: 0 -3px; } }
-@keyframes buddy-blink { 0%, 92%, 100% { scale: 1 1; } 96% { scale: 1 .1; } }
 @keyframes buddy-talk { 50% { box-shadow: 0 0 0 7px rgba(184, 134, 43, 0); } }
 .agent-dock { position: fixed; inset-block-end: 22px; inset-inline-start: 22px; z-index: 26; }
 .agent-launcher { display: inline-flex; align-items: center; padding: 4px; border: 0; border-radius: 999px; background: var(--ink); color: var(--cream); font-weight: 700; box-shadow: 0 16px 34px -12px rgba(29, 22, 18, .7); transition: background .2s; }
-.agent-face { position: relative; flex: none; display: grid; place-items: center; width: 50px; height: 50px; border-radius: 50%; animation: buddy-bob 3.2s ease-in-out infinite; }
-.agent-face .orb { --blur: 4px; }
-.agent-eyes { position: absolute; display: flex; gap: 7px; translate: var(--look-x, 0) var(--look-y, 0); transition: translate .15s; }
-.agent-eyes i { width: 7px; height: 11px; border-radius: 50%; background: #fff; box-shadow: 0 0 6px rgba(0, 0, 0, .35); animation: buddy-blink 5s infinite; }
+/* The assistant's sign: a white sparkle on a warm gold disc. */
+.agent-face { position: relative; flex: none; display: grid; place-items: center; width: 50px; height: 50px; border-radius: 50%; background: linear-gradient(140deg, #e6c27a, #b8862b 55%, #9a6a1c); animation: buddy-bob 3.2s ease-in-out infinite; }
+.agent-face svg { width: 26px; height: 26px; fill: #fff; filter: drop-shadow(0 1px 2px rgba(60, 35, 5, .35)); }
 .agent-dock.talking .agent-face { box-shadow: 0 0 0 0 rgba(184, 134, 43, .8); animation: buddy-bob 3.2s ease-in-out infinite, buddy-talk .7s infinite; }
 .agent-launcher-text { max-width: 240px; padding-inline: 8px 16px; overflow: hidden; white-space: nowrap; transition: max-width .35s ease, opacity .25s, padding .35s; }
 .agent-dock.compact .agent-launcher-text { max-width: 0; padding-inline: 0; opacity: 0; }
