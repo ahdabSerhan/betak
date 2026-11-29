@@ -3,6 +3,7 @@ import { useGSAP } from "@gsap/react";
 import { gsap } from "gsap";
 import { CategoryBento } from "../components/CategoryBento";
 import { HeroBook } from "../components/HeroBook";
+import { HeroRoom } from "../components/HeroRoom";
 import { DesignerPrompt } from "../components/DesignerPrompt";
 import { ProductCard } from "../components/ProductCard";
 import { Reveal } from "../components/Reveal";
@@ -17,9 +18,10 @@ import { href } from "../lib/routes";
 
 const FEATURED = PRODUCTS.filter((product) => product.featured);
 
-// Which header the home page shows. Change this one word to try the other:
-// "gallery" is the 3D gallery that glides through every collection; "catalogue" is the open book whose pages turn.
-const HEADER: "gallery" | "catalogue" = "gallery";
+// Which header the home page shows. Change this one word to try another:
+// "room" is the room that furnishes itself as the visitor chooses; "gallery" is the 3D gallery that glides
+// through every collection; "catalogue" is the open book whose pages turn.
+const HEADER: "room" | "gallery" | "catalogue" = "room";
 
 // three.js is heavy, so the gallery loads on its own after the page shows.
 const Showroom = lazy(() => import("../showroom/Showroom"));
@@ -45,7 +47,7 @@ export function Home() {
 
   return (
     <>
-      {HEADER === "gallery" ? (
+      {HEADER === "room" ? <HeroRoom /> : HEADER === "gallery" ? (
         <section className="showroom hero gallery" ref={hero}>
           <Suspense fallback={null}><Showroom /></Suspense>
           <div className="showroom-copy">

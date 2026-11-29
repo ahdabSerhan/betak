@@ -79,12 +79,14 @@ interface RoomSceneProps {
   photo?: string | null;
   onSwap: (index: number) => void;
   onRemove: (index: number) => void;
+  // In the home page header the wheel is left to scroll the page.
+  wheel?: boolean;
 }
 
 // An empty room with the chosen furniture in it.
 // Mouse: drag to move, wheel to zoom, Shift + wheel or right-drag to turn.
 // Touch: drag to move, pinch to zoom, twist two fingers to turn.
-export function RoomScene({ pieces, photo, onSwap, onRemove }: RoomSceneProps) {
+export function RoomScene({ pieces, photo, onSwap, onRemove, wheel = true }: RoomSceneProps) {
   const { t, nameOf } = useShop();
   const scene = useRef<HTMLDivElement>(null);
   const [placements, setPlacements] = useState<Record<number, Placement>>({});
@@ -179,6 +181,7 @@ export function RoomScene({ pieces, photo, onSwap, onRemove }: RoomSceneProps) {
 
   // The wheel zooms the piece under the pointer; with Shift it turns it. Needs a non-passive listener to stop the page scrolling.
   useEffect(() => {
+    if (!wheel) return;
     const room = scene.current!;
     const onWheel = (event: WheelEvent) => {
       const piece = (event.target as Element).closest<HTMLElement>("[data-piece]");
@@ -191,7 +194,7 @@ export function RoomScene({ pieces, photo, onSwap, onRemove }: RoomSceneProps) {
     };
     room.addEventListener("wheel", onWheel, { passive: false });
     return () => room.removeEventListener("wheel", onWheel);
-  }, []);
+  }, [wheel]);
 
   const zoom = (id: number, direction: 1 | -1) => update(id, (current) => ({ zoom: clamp(current.zoom + direction * ZOOM.step, ZOOM.min, ZOOM.max) }));
 

@@ -1181,3 +1181,25 @@ body:has(.find) .agent-dock { display: none; }
   .showroom.hero.gallery .showroom-halls { max-width: calc(100% - 96px); }
   .showroom.hero.gallery .showroom-nav, .showroom.hero.gallery .showroom-focus { inset-block-end: 84px; }
 }
+/* The self-furnishing room header: the choices and the price on one side, the room on the other. */
+.hero-room { background: linear-gradient(180deg, #fbf8f3, #f3ebdf); padding-block: clamp(20px, 3.5vw, 44px); }
+.hero-room-grid { display: grid; grid-template-columns: minmax(280px, 400px) minmax(0, 1fr); gap: clamp(20px, 3vw, 44px); align-items: center; }
+.hero-room-side { display: grid; gap: 14px; }
+.hero-room-side h1 { font-size: clamp(30px, 3.6vw, 50px); line-height: 1.1; }
+.hero-room-side p { margin: 0; font-size: 17px; line-height: 1.6; }
+.hero-room-choice { display: flex; flex-wrap: wrap; gap: 8px; }
+.hero-room-choice .chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--cream); }
+.hero-room-list { list-style: none; margin: 0; padding: 12px 16px; display: grid; gap: 6px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); font-size: 15px; }
+.hero-room-list li { display: flex; justify-content: space-between; gap: 12px; }
+.hero-room-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.hero-room .scene { box-shadow: 0 30px 60px -30px rgba(42, 27, 18, .45); }
+/* In the header a finger on a piece still scrolls the page up and down. */
+.hero-room .scene-piece { touch-action: pan-y; }
+@media (max-width: 900px) {
+  .hero-room-grid { grid-template-columns: minmax(0, 1fr); }
+  /* On phones the room comes first, right under the headline. */
+  .hero-room-side { display: contents; }
+  .hero-room-side h1 { order: -3; font-size: 30px; }
+  .hero-room-side p { order: -2; font-size: 15px; }
+  .hero-room .scene { order: -1; }
+}

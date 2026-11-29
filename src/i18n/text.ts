@@ -3,7 +3,7 @@ export const TEXT = {
   he: {
     strip: "משלוחים מהירים לכל הארץ · רהיטים לבית ולעסק במחירים הוגנים",
     home: "דף הבית", about: "אודות", contact: "צור קשר", saved: "הרשימה שלי", cart: "סל הקניות", designer: "עצבו חדר",
-    heroTitle: "תארו את החדר. אנחנו נעצב אותו.", heroText: "עולם שלם של רהיטים במחירים משתלמים: ספות, מיטות, פינות אוכל ומזנונים, ומעצב AI שמרכיב מהם חדר שלם.",
+    heroTitle: "תארו את החדר. אנחנו נעצב אותו.", heroRoomText: "בחרו חדר ותקציב, והחדר מתרהט מול העיניים ברהיטים מהקטלוג שלנו.", heroRoomWhich: "איזה חדר", heroRoomAnother: "הצעה אחרת", heroRoomOpen: "המשיכו במעצב החדרים", heroText: "עולם שלם של רהיטים במחירים משתלמים: ספות, מיטות, פינות אוכל ומזנונים, ומעצב AI שמרכיב מהם חדר שלם.",
     shopSofas: "לקולקציית הספות", tryDesigner: "עצבו חדר שלם",
     collections: "הקולקציות", featured: "המומלצים שלנו", allModels: "לכל הדגמים",
     promoTitle: "עצבו חדר שלם מהקטלוג שלנו", promoText: "תארו את החדר למעצב ה-AI, או בחרו חדר ותקציב וסמנו מה אהבתם. מקבלים חדר שלם בתלת-ממד שאפשר להזמין.",
@@ -106,7 +106,7 @@ export const TEXT = {
   en: {
     strip: "Fast delivery across Israel · Furniture for home and business at fair prices",
     home: "Home", about: "About", contact: "Contact", saved: "My list", cart: "Cart", designer: "Design a room",
-    heroTitle: "Describe the room. We will design it.", heroText: "A whole world of furniture at fair prices: sofas, beds, dining sets and sideboards, and an AI designer that builds a full room from them.",
+    heroTitle: "Describe the room. We will design it.", heroRoomText: "Pick a room and a budget, and the room furnishes itself in front of you with pieces from our catalog.", heroRoomWhich: "Which room", heroRoomAnother: "Another idea", heroRoomOpen: "Continue in the room designer", heroText: "A whole world of furniture at fair prices: sofas, beds, dining sets and sideboards, and an AI designer that builds a full room from them.",
     shopSofas: "Shop sofas", tryDesigner: "Design a whole room",
     collections: "Collections", featured: "Our picks", allModels: "See all",
     promoTitle: "Design a whole room from our catalog", promoText: "Describe the room to the AI designer, or pick a room and budget and mark what you like. You get a complete room in 3D that you can order.",
