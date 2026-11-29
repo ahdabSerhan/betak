@@ -4,7 +4,6 @@ import { gsap } from "gsap";
 import { CategoryBento } from "../components/CategoryBento";
 import { HeroBook } from "../components/HeroBook";
 import { HeroRoom } from "../components/HeroRoom";
-import { DesignerPrompt } from "../components/DesignerPrompt";
 import { ProductCard } from "../components/ProductCard";
 import { Reveal } from "../components/Reveal";
 import AnimatedContent from "../components/bits/AnimatedContent";
@@ -21,7 +20,7 @@ const FEATURED = PRODUCTS.filter((product) => product.featured);
 // Which header the home page shows. Change this one word to try another:
 // "room" is the room that furnishes itself as the visitor chooses; "gallery" is the 3D gallery that glides
 // through every collection; "catalogue" is the open book whose pages turn.
-const HEADER: "room" | "gallery" | "catalogue" = "room";
+const HEADER: "room" | "gallery" | "catalogue" = "catalogue";
 
 // three.js is heavy, so the gallery loads on its own after the page shows.
 const Showroom = lazy(() => import("../showroom/Showroom"));
@@ -58,18 +57,16 @@ export function Home() {
           </div>
         </section>
       ) : (
-        <section className="showroom hero" ref={hero}>
+        <section className="showroom hero book-hero" ref={hero}>
           <img className="hero-table" src={asset("img/hero1.webp")} alt="" />
           <div className="showroom-copy">
-            <SplitText tag="h1" text={t.heroTitle} splitType="words" effect="blur" trigger="load" delay={70} duration={1} textAlign="start" />
-            <p>{t.heroText}</p>
-            <div className="hero-actions">
-              <a className="btn gold" href={href("sofas")}>{t.shopSofas}</a>
-              <a className="btn light" href={href("designer")}>✦ {t.tryDesigner}</a>
-            </div>
+            <SplitText tag="h1" text={t.heroTitle} splitType="words" effect="blur" trigger="load" delay={70} duration={1} textAlign="center" />
           </div>
           <HeroBook />
-          <div className="showroom-prompt"><DesignerPrompt /></div>
+          <div className="hero-actions">
+            <a className="btn gold" href={href("designer")}>✦ {t.tryDesigner}</a>
+            <a className="btn light" href={href("sofas")}>{t.shopSofas}</a>
+          </div>
         </section>
       )}
 

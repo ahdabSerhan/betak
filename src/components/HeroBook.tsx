@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { CATEGORIES, isOnSale, productById, type Product } from "../data/catalog";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { CATEGORIES, isOnSale, PRODUCTS, type Product } from "../data/catalog";
 import { cutoutOf } from "../data/cutouts";
 import { detailsOf } from "../data/details";
 import rawPopouts from "../data/popouts.json";
@@ -10,10 +10,14 @@ import { productHref } from "../lib/routes";
 import { useShop } from "../state/ShopContext";
 
 // Where each product's cut-out sits inside its photo: left, top, width and height as parts of the photo.
-// Measured from the photos, so the cut-out lies exactly over the product before it rises.
-const POPOUTS: Record<string, number[]> = rawPopouts;
-// The catalogue shows the store's picks that can rise from the page, one product to a spread.
-const SPREADS = Object.keys(POPOUTS).map((id) => productById(Number(id))).filter((product): product is Product => Boolean(product));
+// Measured by scripts/popouts.py, so the cut-out lies exactly over the product before it rises.
+const POPOUTS: Record<string, number[] | undefined> = rawPopouts;
+// The catalogue holds every product, collection after collection, one product to a spread.
+const SPREADS = CATEGORIES.flatMap((category) => PRODUCTS.filter((product) => product.category === category.id));
+// The first spread of each collection, for jumping straight to it.
+const CHAPTERS = CATEGORIES.map((category) => ({ category, spread: SPREADS.findIndex((product) => product.category === category.id) })).filter((chapter) => chapter.spread >= 0);
+// A turning page bends: it is cut into this many strips, each hinged to the one before.
+const STRIPS = 6;
 const SPREAD_MS = 5200;
 // The product settles back into its photo for this long before the page turns.
 const SINK_MS = 380;
@@ -56,13 +60,31 @@ function PhotoPage({ product }: { product: Product }) {
 // The product lifting off its photo: its cut-out starts exactly over the picture, then rises and tilts up from the page.
 function PopOut({ product, sinking }: { product: Product; sinking: boolean }) {
   const cutout = cutoutOf(product);
-  const [left, top, width, height] = POPOUTS[product.id];
-  if (!cutout) return null;
+  const spot = POPOUTS[product.id];
+  // A product without a measured cut-out simply stays in its photo.
+  if (!cutout || !spot) return null;
+  const [left, top, width, height] = spot;
   const place = { left: `${left * 100}%`, top: `${top * 100}%`, width: `${width * 100}%`, height: `${height * 100}%` } as CSSProperties;
   return (
     <div className={`book-pop ${sinking ? "sinking" : ""}`} aria-hidden="true">
       <span className="book-pop-shadow" style={place} />
       <img src={cutout} alt="" style={place} />
+    </div>
+  );
+}
+
+// One strip of the turning leaf, with the next strip hinged to its outer edge. Each strip shows its own slice of
+// the page on its front and of the next page on its back; `outward` is 1 when the strips run to the right of
+// the spine and -1 when they run to the left.
+function Strip({ index, outward, front, back }: { index: number; outward: 1 | -1; front: ReactNode; back: ReactNode }) {
+  // Slices are counted from the spine, on both faces.
+  const fromSpine = outward === 1 ? index : STRIPS - 1 - index;
+  const slice = (shift: number) => ({ "--shift": shift } as CSSProperties);
+  return (
+    <div className={`leaf-strip ${index === 0 ? "first" : ""}`}>
+      <div className="leaf-face front"><div className="book-page" style={slice(fromSpine)}>{front}</div></div>
+      <div className="leaf-face back"><div className="book-page" style={slice(STRIPS - 1 - fromSpine)}>{back}</div></div>
+      {index < STRIPS - 1 && <Strip index={index + 1} outward={outward} front={front} back={back} />}
     </div>
   );
 }
@@ -92,17 +114,22 @@ export function HeroBook() {
   // A drag must not also open the product the page links to (nor start the browser's own link dragging).
   const dragged = useRef(false);
 
-  const turnBy = (step: 1 | -1) => {
-    const to = (spread + step + SPREADS.length) % SPREADS.length;
-    if (turn || sinking) return;
+  const turnTo = (to: number, back: boolean) => {
+    if (turn || sinking || to === spread) return;
     // With less motion the spread simply changes.
     if (calm()) return setSpread(to);
     // The product lies back down first, then the page turns.
     setSinking(true);
     sinkTimer.current = window.setTimeout(() => {
       setSinking(false);
-      setTurn({ to, back: step === -1 });
+      setTurn({ to, back });
     }, SINK_MS);
+  };
+  const turnBy = (step: 1 | -1) => turnTo((spread + step + SPREADS.length) % SPREADS.length, step === -1);
+  // A collection's chip turns one page and lands on that collection's first spread.
+  const openChapter = (to: number) => {
+    setPlaying(false);
+    turnTo(to, to < spread);
   };
 
   // The visitor turning a page takes over from the automatic turning.
@@ -142,6 +169,9 @@ export function HeroBook() {
 
   const current = SPREADS[spread];
   const target = turn && SPREADS[turn.to];
+  // The photo page lies at the end of the line: on the right in English and on the left in Hebrew. A forward
+  // turn lifts it, so its strips run that way from the spine; a turn back lifts the text page instead.
+  const outward: 1 | -1 = (lang === "he" ? -1 : 1) * (turn?.back ? -1 : 1) === 1 ? 1 : -1;
 
   return (
     <div className="book-stage">
@@ -151,9 +181,11 @@ export function HeroBook() {
         <div className="book-page text"><TextPage product={turn?.back ? target! : current} /></div>
         <div className="book-page photo"><PhotoPage product={target && !turn.back ? target : current} /></div>
         {target ? (
-          <div className={`book-leaf ${turn.back ? "back-turn" : ""}`} onAnimationEnd={landed}>
-            <div className="book-page front">{turn.back ? <TextPage product={current} /> : <PhotoPage product={current} />}</div>
-            <div className="book-page back">{turn.back ? <PhotoPage product={target} /> : <TextPage product={target} />}</div>
+          // The leaf starts over the page it lifts from and turns about the spine, bending as it goes.
+          <div className={`book-leaf ${outward === 1 ? "to-left" : "to-right"}`} onAnimationEnd={(event) => event.target === event.currentTarget && landed()}>
+            <Strip index={0} outward={outward}
+              front={turn.back ? <TextPage product={current} /> : <PhotoPage product={current} />}
+              back={turn.back ? <PhotoPage product={target} /> : <TextPage product={target} />} />
           </div>
         ) : <PopOut product={current} sinking={sinking} key={current.id} />}
       </div>
@@ -163,6 +195,13 @@ export function HeroBook() {
         <button type="button" className="round" onClick={() => byVisitor(1)} aria-label={t.bookNext}>{lang === "he" ? "‹" : "›"}</button>
         <button type="button" className="round" onClick={() => setPlaying(!playing)} aria-label={playing ? t.reelPause : t.reelPlay}>{playing ? "❚❚" : "▶"}</button>
         <small>{t.bookHint}</small>
+      </div>
+      <div className="book-chapters" role="group" aria-label={t.collections}>
+        {CHAPTERS.map(({ category, spread: first }, index) => {
+          const last = (CHAPTERS[index + 1]?.spread ?? SPREADS.length) - 1;
+          const shown = turn?.to ?? spread;
+          return <button type="button" className="chip dark" aria-pressed={shown >= first && shown <= last} onClick={() => openChapter(first)} key={category.id}>{category[lang]}</button>;
+        })}
       </div>
     </div>
   );
