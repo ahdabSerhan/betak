@@ -72,7 +72,7 @@ export interface Order extends Omit<NewOrder, "firstName" | "lastName" | "phone2
 }
 
 // Saves the order. A card order also gets the address of UPay's payment page.
-export async function saveOrder(order: NewOrder): Promise<{ number: number; payUrl?: string } | null> {
+export async function saveOrder(order: NewOrder): Promise<{ number: number; total: number; payUrl?: string } | null> {
   try {
     const response = await fetch("/api/orders", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(order) });
     if (!response.ok) return null;

@@ -983,6 +983,11 @@ html.a11y-grayscale { filter: grayscale(1); }
 .pay-state.reported b { color: var(--whatsapp); }
 .pay-state.failed b, .pay-state.amount-mismatch b { color: #a3221b; }
 .paid-page { padding-block: 48px 64px; max-width: 640px; }
+/* Thank-you page: order number and total */
+.paid-summary { display: flex; flex-wrap: wrap; gap: 12px; margin: 0; }
+.paid-summary div { flex: 1 1 140px; padding: 14px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.paid-summary dt { color: var(--muted); font-size: 0.95rem; }
+.paid-summary dd { margin: 4px 0 0; font-family: var(--display); font-size: 1.8rem; font-weight: 700; color: var(--ink); }
 /* Unfinished orders tab */
 .admin-intro { max-width: 80ch; margin-block: 16px 0; }
 .checkout-stage { min-width: 150px; }

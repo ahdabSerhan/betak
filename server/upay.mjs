@@ -31,7 +31,8 @@ export function paymentUrl(order, siteUrl) {
     refername: "UPAY",
     lang: order.lang === "en" ? "EN" : "HE",
     createinvoiceandreceipt: INVOICE,
-    returnurl: `${siteUrl}/paid?order=${number}`,
+    // The thank-you page shows the order number and the total the server worked out.
+    returnurl: `${siteUrl}/paid?order=${number}&total=${order.total}`,
     ipnurl: `${siteUrl}/api/upay/ipn?order=${number}&token=${order.payment.token}`,
   });
   return `${PAYMENT_PAGE}?${params}`;

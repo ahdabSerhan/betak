@@ -150,7 +150,7 @@ export function CartDrawer() {
       orderedKey.current = draftKey;
     }
     setSending(false);
-    setMessage(saved ? t.orderSaved(saved.number) : "");
+    setMessage(saved ? t.orderSaved(saved.number, money(saved.total)) : "");
     const link = whatsappLink(orderMessage(saved?.number ?? null));
     if (whatsapp) {
       whatsapp.opener = null;

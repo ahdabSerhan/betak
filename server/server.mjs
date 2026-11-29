@@ -135,8 +135,9 @@ async function handleNewOrder(request, response) {
     if (validCheckoutId(input?.checkoutId)) await checkouts.markOrdered(input.checkoutId, saved.number).catch((error) => console.error("Draft not marked:", error.message));
     // The emails go out before answering, since Cloud Run slows the CPU once a response is sent.
     await mailOrder(saved, request);
-    if (saved.payment) return sendJson(response, 201, { number: saved.number, payUrl: paymentUrl(saved, siteUrl(request)) });
-    sendJson(response, 201, { number: saved.number });
+    // The total is the server's own, so the customer sees what the store will charge.
+    if (saved.payment) return sendJson(response, 201, { number: saved.number, total: saved.total, payUrl: paymentUrl(saved, siteUrl(request)) });
+    sendJson(response, 201, { number: saved.number, total: saved.total });
   } catch (error) {
     // The cart still sends the order on WhatsApp when this fails.
     console.error(error);
