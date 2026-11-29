@@ -1281,3 +1281,45 @@ body:has(.find) .agent-dock { display: none; }
 /* Dark text on the gold button keeps its contrast over a photo. */
 .film .btn.gold { color: var(--ink); }
 .film .btn.gold:hover { color: #fff; }
+
+/* Ring header: product photos standing in a 3D circle that turns slowly and can be spun by dragging. */
+.ring-hero { position: relative; padding: 30px 20px 30px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; overflow: hidden; color: var(--cream); background: radial-gradient(ellipse 55% 42% at 50% 58%, rgba(184, 134, 43, .32), transparent 72%), var(--ink); }
+.ring-copy h1 { color: var(--cream); font-size: clamp(28px, 3.6vw, 50px); line-height: 1.1; }
+.ring-copy p { margin: 8px 0 0; opacity: .85; }
+.ring-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.ring-chip { padding: 7px 16px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .45); background: transparent; color: var(--cream); font: inherit; font-size: 15px; cursor: pointer; }
+.ring-chip[aria-pressed="true"] { background: var(--cream); border-color: var(--cream); color: var(--ink); font-weight: 700; }
+.ring-stage { --w: clamp(170px, 19vw, 270px); width: 100%; height: calc(var(--w) * 1.36); display: grid; place-items: center; perspective: 1100px; touch-action: pan-y; cursor: grab; user-select: none; animation: ring-in .9s cubic-bezier(.2, .7, .2, 1) both; }
+.ring-stage:active { cursor: grabbing; }
+@keyframes ring-in { from { opacity: 0; scale: .7; } to { opacity: 1; scale: 1; } }
+/* The ring is pushed back by its own radius, so the card at the front shows at its true size. */
+.ring { --r: calc(var(--w) * var(--radius)); position: relative; width: var(--w); height: var(--w); transform-style: preserve-3d; transform: translateZ(calc(var(--r) * -1)) rotateX(-5deg) rotateY(var(--angle, 0deg)); }
+.ring-card { position: absolute; inset: 0; padding: 0; border: 0; border-radius: 18px; overflow: hidden; background: #1a110b; cursor: pointer; backface-visibility: hidden; transform: rotateY(calc(var(--i) * var(--step))) translateZ(var(--r)); box-shadow: 0 24px 50px rgba(0, 0, 0, .45); transition: scale .45s ease; }
+.ring-card img { width: 100%; height: 100%; object-fit: cover; opacity: .6; transition: opacity .45s ease; pointer-events: none; }
+.ring-card.front { scale: 1.12; outline: 2px solid var(--accent); outline-offset: -2px; }
+.ring-card.front img { opacity: 1; }
+.ring-info { display: flex; align-items: center; gap: 18px; }
+.ring-product { min-width: min(320px, 60vw); }
+.ring-name { font-family: var(--display); font-size: clamp(20px, 2.2vw, 28px); font-weight: 700; color: var(--cream); text-decoration: none; }
+.ring-product .price { justify-content: center; gap: 10px; }
+.ring-product .now { color: #f0d49a; font-size: 20px; font-weight: 700; }
+.ring-product .was { color: #cdbfae; }
+.ring-arrow, .ring-pause { width: 42px; height: 42px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .5); background: rgba(255, 255, 255, .08); color: #fff; font-size: 24px; line-height: 1; cursor: pointer; }
+.ring-pause { font-size: 11px; }
+.ring-hero .hero-actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; }
+.ring-hero .btn.gold { color: var(--ink); }
+.ring-hero .btn.gold:hover { color: #fff; }
+/* Arrows read in the page's direction: the previous card is on the starting side. */
+[dir="rtl"] .ring-arrow { rotate: 180deg; }
+@media (max-width: 760px) {
+  .ring-hero { padding-block: 22px; gap: 10px; }
+  .ring-copy p { display: none; }
+  .ring-chips { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; max-width: 100%; scrollbar-width: none; }
+  .ring-chip { white-space: nowrap; }
+  .ring-stage { --w: 210px; }
+  /* On phones the name and price sit above the ring, clear of the floating help and contact buttons. */
+  .ring-info { order: -1; }
+  .ring-chips { order: -2; }
+  .ring-copy { order: -3; }
+}
+@media (prefers-reduced-motion: reduce) { .ring-stage { animation: none; } }
