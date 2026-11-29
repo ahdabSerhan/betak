@@ -5,7 +5,6 @@ import { pageKind } from "../lib/agentPages";
 import { money } from "../lib/format";
 import { calm } from "../lib/motion";
 import { useShop } from "../state/ShopContext";
-import { Orb } from "./Orb";
 
 // What the buddy is saying, and the product it is about (if any).
 interface Remark {
@@ -24,7 +23,6 @@ const MAX_REMARKS = 6;
 const TYPING_MS = 22;
 // Where the buddy may stand: below the site header, above the bottom bars.
 const KEEP_CLEAR = { top: 190, bottom: 100, side: 8 };
-const EYE_REACH = 3;
 
 // Kept for the whole visit, across pages: what was already said, and whether the visitor asked for quiet.
 const told = { routes: new Set<string>(), products: new Set<number>(), spots: new Set<string>(), count: 0, lastAt: 0, quiet: false };
@@ -133,7 +131,7 @@ export function AgentBuddy({ route, onOpen }: { route: string; onOpen: (about?: 
     };
   }, [goHome, visit]);
 
-  // A mouse resting on a product brings the buddy over; its eyes follow the pointer.
+  // A mouse resting on a product brings the buddy over.
   useEffect(() => {
     let rest = 0;
     const cardOf = (event: PointerEvent) => (event.target as Element).closest?.<HTMLElement>(".card[data-product]") ?? null;
@@ -142,18 +140,9 @@ export function AgentBuddy({ route, onOpen }: { route: string; onOpen: (about?: 
       window.clearTimeout(rest);
       if (card) rest = window.setTimeout(() => visit(card), HOVER_MS);
     };
-    const onMove = (event: PointerEvent) => {
-      if (!face.current || calm()) return;
-      const box = face.current.getBoundingClientRect();
-      const angle = Math.atan2(event.clientY - (box.top + box.height / 2), event.clientX - (box.left + box.width / 2));
-      face.current.style.setProperty("--look-x", `${Math.cos(angle) * EYE_REACH}px`);
-      face.current.style.setProperty("--look-y", `${Math.sin(angle) * EYE_REACH}px`);
-    };
     document.addEventListener("pointerover", onOver);
-    document.addEventListener("pointermove", onMove, { passive: true });
     return () => {
       document.removeEventListener("pointerover", onOver);
-      document.removeEventListener("pointermove", onMove);
       window.clearTimeout(rest);
     };
   }, [visit]);
@@ -210,8 +199,8 @@ export function AgentBuddy({ route, onOpen }: { route: string; onOpen: (about?: 
       )}
       <button className="agent-launcher" onClick={() => onOpen(remark?.about)}>
         <span className="agent-face" ref={face}>
-          <Orb size={40} />
-          <span className="agent-eyes" aria-hidden="true"><i /><i /></span>
+          {/* A sparkle, the same sign the AI search uses. */}
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.2 6.3a1.6 1.6 0 0 0 1 1l6.3 2.2-6.3 2.2a1.6 1.6 0 0 0-1 1L12 21.5l-2.2-6.3a1.6 1.6 0 0 0-1-1L2.5 12l6.3-2.2a1.6 1.6 0 0 0 1-1L12 2.5Z" /></svg>
         </span>
         <span className="agent-launcher-text">{t.agentLauncher}</span>
       </button>

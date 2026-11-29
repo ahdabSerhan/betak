@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { CATEGORIES, type Product } from "../data/catalog";
-import { askAgent, type ChatMessage } from "../lib/agent";
+import { askAgent } from "../lib/agent";
 import { buildRoom, NO_TASTE, roomTotal, type Piece } from "../lib/designer";
 import { navigate } from "../hooks/useRoute";
 import { pageKind } from "../lib/agentPages";
 import { smallScreen } from "../lib/motion";
 import { money, quantitySuffix } from "../lib/format";
-import { useShop } from "../state/ShopContext";
+import { useShop, type AgentTurn } from "../state/ShopContext";
 import { AgentBuddy } from "./AgentBuddy";
 import { PhotoButton } from "./PhotoButton";
 import { productHref } from "../lib/routes";
@@ -16,18 +16,11 @@ import { canListen, canSpeak, listen, speak, stopSpeaking } from "../lib/voice";
 const DEFAULT_BUDGET = 9000;
 const DEFAULT_ROOM = { wall: 4.5, depth: 3.8 };
 
-interface Turn extends ChatMessage {
-  // Products the agent suggested with this answer.
-  pieces?: Piece[];
-  // A page of the site the agent pointed to.
-  page?: string;
-}
-
 // The name of a page the agent links to, e.g. "מיטות והדומים" or "מדיניות משלוחים".
 export function pageLabel(route: string, t: ReturnType<typeof useShop>["t"], lang: "he" | "en"): string {
   const category = CATEGORIES.find((item) => item.id === route);
   if (category) return category[lang];
-  if (route === "home") return t.showroomLabel;
+  if (route === "home") return t.home;
   const label = (t as unknown as Record<string, unknown>)[route];
   return typeof label === "string" ? label : route;
 }
@@ -58,15 +51,21 @@ function Suggestions({ pieces }: { pieces: Piece[] }) {
   );
 }
 
-// Floating chat with the store's AI agent. It stays open while the visitor moves between pages.
-export function AgentWidget({ viewing, route }: { viewing?: Product; route: string }) {
-  const { t, lang, nameOf, agentOpen, openAgent, closeAgent, agentPrompt, clearAgentPrompt, agentRoom, setAgentRoom, agentBrief, setAgentBrief, showInRoom, setRoomPhoto } = useShop();
-  const [turns, setTurns] = useState<Turn[]>([]);
+interface AgentChatProps {
+  route: string;
+  // The product the visitor is looking at, or the one the buddy was talking about.
+  viewing?: Product;
+  focus?: Product;
+  onClose: () => void;
+}
+
+// The conversation with the store's AI agent: its answers, product suggestions and the box to write in.
+// The AI search adds to the same conversation, so each shows what was asked in the other.
+export function AgentChat({ route, viewing, focus, onClose }: AgentChatProps) {
+  const { t, lang, nameOf, agentOpen, closeAgent, agentPrompt, clearAgentPrompt, agentTurns: turns, setAgentTurns: setTurns, agentRoom, setAgentRoom, agentBrief, setAgentBrief, showInRoom, setRoomPhoto } = useShop();
   const [draft, setDraft] = useState("");
   const [thinking, setThinking] = useState(false);
   const [offline, setOffline] = useState(false);
-  // The product the buddy was talking about when the visitor opened the chat.
-  const [focus, setFocus] = useState<Product>();
   const about = viewing ?? focus;
   const log = useRef<HTMLDivElement>(null);
   // Voice: the visitor can talk instead of typing, and hear the answers.
@@ -80,7 +79,7 @@ export function AgentWidget({ viewing, route }: { viewing?: Product; route: stri
   const send = async (text: string, openRoom = false) => {
     const question = text.trim();
     if (!question || thinking) return;
-    const history: Turn[] = [...turns, { role: "user", content: question }];
+    const history: AgentTurn[] = [...turns, { role: "user", content: question }];
     setTurns(history);
     setDraft("");
     setThinking(true);
@@ -163,21 +162,13 @@ export function AgentWidget({ viewing, route }: { viewing?: Product; route: stri
     void send(draft);
   };
 
-  if (!agentOpen) {
-    const open = (product?: Product) => {
-      setFocus(product);
-      openAgent();
-    };
-    return <AgentBuddy route={route} onOpen={open} />;
-  }
-
   return (
     <section className="agent agent-panel" aria-label={t.agentTitle}>
       <header className="agent-head">
         <span className="agent-dot" />
         <b>{t.agentTitle}</b>
         {canSpeak() && <button className="agent-voice" onClick={toggleReadAloud} aria-pressed={readAloud} aria-label={t.agentReadAloud} title={t.agentReadAloud}>{readAloud ? "🔊" : "🔈"}</button>}
-        <button className="agent-close" onClick={closeAgent} aria-label={t.close}>✕</button>
+        <button className="agent-close" onClick={onClose} aria-label={t.close}>✕</button>
       </header>
       <button className="agent-design" onClick={startDesigner}>✦ {t.agentDesign}</button>
       <div className="agent-log" ref={log} aria-live="polite">
@@ -215,4 +206,20 @@ export function AgentWidget({ viewing, route }: { viewing?: Product; route: stri
       </form>
     </section>
   );
+}
+
+// Floating chat with the store's AI agent. It stays open while the visitor moves between pages.
+export function AgentWidget({ viewing, route }: { viewing?: Product; route: string }) {
+  const { agentOpen, openAgent, closeAgent } = useShop();
+  // The product the buddy was talking about when the visitor opened the chat.
+  const [focus, setFocus] = useState<Product>();
+
+  if (!agentOpen) {
+    const open = (product?: Product) => {
+      setFocus(product);
+      openAgent();
+    };
+    return <AgentBuddy route={route} onOpen={open} />;
+  }
+  return <AgentChat route={route} viewing={viewing} focus={focus} onClose={closeAgent} />;
 }

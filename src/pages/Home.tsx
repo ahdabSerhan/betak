@@ -1,9 +1,12 @@
-import { lazy, Suspense, useRef, useState } from "react";
+import { lazy, Suspense, useRef } from "react";
 import { useGSAP } from "@gsap/react";
 import { gsap } from "gsap";
 import { CategoryBento } from "../components/CategoryBento";
-import { HeroReel } from "../components/HeroReel";
 import { DesignerPrompt } from "../components/DesignerPrompt";
+import { HeroFilm } from "../components/HeroFilm";
+import { HeroBook } from "../components/HeroBook";
+import { HeroRing } from "../components/HeroRing";
+import { HeroRoom } from "../components/HeroRoom";
 import { ProductCard } from "../components/ProductCard";
 import { Reveal } from "../components/Reveal";
 import AnimatedContent from "../components/bits/AnimatedContent";
@@ -17,15 +20,22 @@ import { href } from "../lib/routes";
 
 const FEATURED = PRODUCTS.filter((product) => product.featured);
 
-// three.js is heavy, so the showroom loads only when the visitor enters it.
+// Which header the home page shows. Change this one word to try another:
+// "ring" is product photos turning in a 3D ring that the visitor spins; "film" is wide room photos that fade into each other, with a dot on each product; "catalogue" is the open book
+// whose pages turn; "room" is the room that furnishes itself as the visitor chooses;
+// "gallery" is the 3D gallery that glides through every collection; "showroom" is the first 3D showroom, with
+// furniture to move and turn.
+const HEADER: "ring" | "film" | "catalogue" | "room" | "gallery" | "showroom" = "ring";
+
+// three.js is heavy, so the 3D headers load on their own after the page shows.
 const Showroom = lazy(() => import("../showroom/Showroom"));
+const ClassicShowroom = lazy(() => import("../showroom-classic/Showroom"));
 
 export function Home() {
   const { t } = useShop();
   // The list is doubled so the marquee can loop without a gap.
   const marquee = [...t.values, ...t.values, ...t.values, ...t.values];
   const hero = useRef<HTMLElement>(null);
-  const [touring, setTouring] = useState(false);
   // The featured cards slide in sideways on wide screens; on phones they only fade up, so swiping the row stays steady.
   const phone = smallScreen();
 
@@ -42,14 +52,40 @@ export function Home() {
 
   return (
     <>
-      <section className="showroom" ref={hero}>
-        <HeroReel />
-        <div className="showroom-copy">
-          <SplitText tag="h1" text={t.heroTitle} splitType="words" effect="blur" trigger="load" delay={70} duration={1} textAlign="start" />
-          <p>{t.heroText}</p>
-        </div>
-        <div className="showroom-prompt"><DesignerPrompt /></div>
-      </section>
+      {HEADER === "ring" ? <HeroRing /> : HEADER === "film" ? <HeroFilm /> : HEADER === "room" ? <HeroRoom /> : HEADER === "showroom" ? (
+        <section className="showroom" ref={hero}>
+          <img className="showroom-still" src={asset("img/hero1.webp")} alt="" />
+          <Suspense fallback={null}><ClassicShowroom /></Suspense>
+          <div className="showroom-copy">
+            <span className="eyebrow">✦ {t.showroomLabel}</span>
+            <SplitText tag="h1" text={t.heroTitle} splitType="words" effect="blur" trigger="load" delay={70} duration={1} textAlign="start" />
+            <p>{t.showroomClassicHint}</p>
+          </div>
+          <div className="showroom-prompt"><DesignerPrompt /></div>
+        </section>
+      ) : HEADER === "gallery" ? (
+        <section className="showroom hero gallery" ref={hero}>
+          <Suspense fallback={null}><Showroom /></Suspense>
+          <div className="showroom-copy">
+            <SplitText tag="h1" text={t.heroTitle} splitType="words" effect="blur" trigger="load" delay={70} duration={1} textAlign="start" />
+            <div className="hero-actions">
+              <a className="btn gold" href={href("designer")}>✦ {t.tryDesigner}</a>
+            </div>
+          </div>
+        </section>
+      ) : (
+        <section className="showroom hero book-hero" ref={hero}>
+          <img className="hero-table" src={asset("img/hero1.webp")} alt="" />
+          <div className="showroom-copy">
+            <SplitText tag="h1" text={t.heroTitle} splitType="words" effect="blur" trigger="load" delay={70} duration={1} textAlign="center" />
+          </div>
+          <HeroBook />
+          <div className="hero-actions">
+            <a className="btn gold" href={href("designer")}>✦ {t.tryDesigner}</a>
+            <a className="btn light" href={href("sofas")}>{t.shopSofas}</a>
+          </div>
+        </section>
+      )}
 
       <div className="marquee" aria-hidden="true">
         <div className="marquee-track">
@@ -60,21 +96,6 @@ export function Home() {
       <section className="block wrap">
         <AnimatedContent className="section-head" distance={30} duration={0.7}><h2>{t.collections}</h2></AnimatedContent>
         <Reveal><CategoryBento /></Reveal>
-      </section>
-
-      <section className="block wrap flush-top">
-        <div className={`showroom tour ${touring ? "open" : ""}`}>
-          {touring ? <Suspense fallback={null}><Showroom /></Suspense> : (
-            <>
-              <img className="showroom-still" src={asset("img/hero1.webp")} alt="" loading="lazy" />
-              <div className="tour-invite">
-                <span className="eyebrow">✦ {t.showroomLabel}</span>
-                <p>{t.showroomHint}</p>
-                <button type="button" className="btn gold" onClick={() => setTouring(true)}>{t.showroomEnter}</button>
-              </div>
-            </>
-          )}
-        </div>
       </section>
 
       <section className="block flush-top">

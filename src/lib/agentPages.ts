@@ -5,7 +5,7 @@ import { productFromRoute } from "./routes";
 
 // Information pages, with what each one answers (read by the AI, so in English).
 const PAGES: Record<string, string> = {
-  home: "home page with the 3D showroom",
+  home: "home page with the catalogue of the store's picks",
   designer: "room designer: build a whole room in 3D, also on a photo of the visitor's room",
   saved: "the visitor's saved products",
   about: "about Betak: we make every model ourselves, everything can be custom-made",

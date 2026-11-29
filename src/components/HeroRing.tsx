@@ -1,0 +1,165 @@
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
+import { CATEGORIES, isOnSale, PRODUCTS, type CategoryId } from "../data/catalog";
+import { money } from "../lib/format";
+import { calm } from "../lib/motion";
+import { productHref } from "../lib/routes";
+import { useShop } from "../state/ShopContext";
+
+// How many products one ring holds; more would make the cards too narrow to read.
+const PER_RING = 12;
+// Degrees per second the ring turns on its own.
+const SPIN = 5;
+// Degrees the ring turns for each pixel of dragging.
+const DRAG = 0.25;
+// A press that moves less than this many pixels is a click, not a drag.
+const CLICK_SLOP = 6;
+// Space between neighbouring cards, as a share of the card's width.
+const GAP = 1.14;
+
+const mod = (value: number, size: number) => ((value % size) + size) % size;
+
+// The home header as a ring of product photos turning in 3D. Dragging spins it, and the card at the front
+// shows its name, price and add to cart. Chips swap the ring to another collection.
+export function HeroRing() {
+  const { t, lang, nameOf, addToCart, openCart } = useShop();
+  const [category, setCategory] = useState<CategoryId>("sofas");
+  const [front, setFront] = useState(0);
+  const [playing, setPlaying] = useState(() => !calm());
+  const ring = useRef<HTMLDivElement>(null);
+  // The ring's turn lives outside React state, so a frame of spinning does not re-render the cards.
+  const spin = useRef({ angle: 0, target: null as number | null, held: false, dragging: false, moved: false, startX: 0, startAngle: 0 });
+
+  const products = useMemo(() => PRODUCTS.filter((product) => product.category === category).slice(0, PER_RING), [category]);
+  const step = 360 / products.length;
+  // The ring's radius in card widths, so neighbouring cards sit side by side with a small gap.
+  const radius = (0.5 / Math.tan(Math.PI / products.length)) * GAP;
+  const shown = products[Math.min(front, products.length - 1)];
+
+  // Turns the ring the short way round until the given card faces the visitor.
+  const bringToFront = (index: number) => {
+    const state = spin.current;
+    const wanted = -index * step;
+    state.target = wanted + 360 * Math.round((state.angle - wanted) / 360);
+  };
+
+  const openCategory = (id: CategoryId) => {
+    spin.current.angle = 0;
+    spin.current.target = null;
+    setFront(0);
+    setCategory(id);
+  };
+
+  // Each frame: glide to a chosen card, or drift slowly, then note which card is at the front.
+  useEffect(() => {
+    const state = spin.current;
+    let last = performance.now();
+    let frame = 0;
+    const tick = (now: number) => {
+      const seconds = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      if (state.target !== null) {
+        state.angle += (state.target - state.angle) * Math.min(1, seconds * 7);
+        if (Math.abs(state.target - state.angle) < 0.05) {
+          state.angle = state.target;
+          state.target = null;
+        }
+      } else if (playing && !state.held && !state.dragging) {
+        state.angle -= SPIN * seconds;
+      }
+      ring.current?.style.setProperty("--angle", `${state.angle}deg`);
+      setFront(mod(Math.round(-state.angle / step), products.length));
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [playing, step, products.length]);
+
+  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    Object.assign(spin.current, { dragging: true, moved: false, startX: event.clientX, startAngle: spin.current.angle, target: null });
+  };
+
+  const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    const state = spin.current;
+    if (!state.dragging) return;
+    const distance = event.clientX - state.startX;
+    if (!state.moved && Math.abs(distance) < CLICK_SLOP) return;
+    // Capturing only once it is a real drag keeps plain clicks on the cards working.
+    if (!state.moved) event.currentTarget.setPointerCapture(event.pointerId);
+    state.moved = true;
+    state.angle = state.startAngle + distance * DRAG;
+  };
+
+  // Letting go settles the ring on the nearest card.
+  const onPointerUp = () => {
+    const state = spin.current;
+    if (state.dragging && state.moved) state.target = Math.round(state.angle / step) * step;
+    state.dragging = false;
+  };
+
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key === "ArrowLeft") bringToFront(mod(front - 1, products.length));
+    if (event.key === "ArrowRight") bringToFront(mod(front + 1, products.length));
+  };
+
+  const addAndShowCart = () => {
+    addToCart(shown.id);
+    openCart();
+  };
+
+  return (
+    <section
+      className="ring-hero"
+      onPointerEnter={() => { spin.current.held = true; }}
+      onPointerLeave={() => { spin.current.held = false; }}
+      onFocus={() => { spin.current.held = true; }}
+      onBlur={() => { spin.current.held = false; }}
+    >
+      <div className="ring-copy">
+        <h1>{t.ringTitle}</h1>
+        <p>{t.ringHint}</p>
+      </div>
+
+      <div className="ring-chips">
+        {CATEGORIES.map((item) => (
+          <button key={item.id} className="ring-chip" aria-pressed={item.id === category} onClick={() => openCategory(item.id)}>{item[lang]}</button>
+        ))}
+      </div>
+
+      <div className="ring-stage" key={category} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} onKeyDown={onKeyDown}>
+        <div className="ring" ref={ring} style={{ "--radius": radius, "--step": `${step}deg` } as CSSProperties}>
+          {products.map((product, index) => (
+            <button
+              key={product.id}
+              className={index === front ? "ring-card front" : "ring-card"}
+              style={{ "--i": index } as CSSProperties}
+              onClick={() => !spin.current.moved && bringToFront(index)}
+              onFocus={() => bringToFront(index)}
+              aria-current={index === front}
+              aria-label={nameOf(product)}
+            >
+              <img src={product.image} alt="" draggable={false} />
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="ring-info">
+        <button className="ring-arrow" onClick={() => bringToFront(mod(front - 1, products.length))} aria-label={t.ringPrev}>‹</button>
+        <div className="ring-product" aria-live="polite">
+          <a className="ring-name" href={productHref(shown)}>{nameOf(shown)}</a>
+          <div className="row price">
+            <span className="now">{money(shown.price)}</span>
+            {isOnSale(shown) && <span className="was">{money(shown.listPrice)}</span>}
+          </div>
+        </div>
+        <button className="ring-arrow" onClick={() => bringToFront(mod(front + 1, products.length))} aria-label={t.ringNext}>›</button>
+      </div>
+
+      <div className="hero-actions">
+        <button className="btn gold" onClick={addAndShowCart}>{t.add}</button>
+        <a className="btn light" href={productHref(shown)}>{t.ringView}</a>
+        <button className="ring-pause" onClick={() => setPlaying(!playing)} aria-label={playing ? t.ringPause : t.ringPlay}>{playing ? "❚❚" : "▶"}</button>
+      </div>
+    </section>
+  );
+}

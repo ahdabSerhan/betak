@@ -48,7 +48,7 @@ export const ACCESSIBILITY: Record<Lang, Statement> = {
           "התאמה לקוראי מסך: שפת העמוד וכיוון הכתיבה מוגדרים, ולרכיבים אינטראקטיביים יש שמות ברורים.",
           "האתר מתאים את עצמו לגודל המסך ותומך בהגדלת טקסט בדפדפן.",
           "האתר מותאם לדפדפנים Chrome, Edge, Firefox, Safari ו-Opera, ולקוראי המסך NVDA, JAWS ו-VoiceOver.",
-          "תנועה באתר (אולם התצוגה) נעצרת אצל מי שהגדיר במכשיר \"הפחתת תנועה\".",
+          "תנועה באתר (דפדוף הקטלוג בדף הבית) נעצרת אצל מי שהגדיר במכשיר \"הפחתת תנועה\".",
         ],
       },
       {
@@ -64,7 +64,6 @@ export const ACCESSIBILITY: Record<Lang, Statement> = {
         title: "חלקים שאינם נגישים במלואם",
         paragraphs: ["למרות מאמצינו, ייתכן שחלקים מסוימים באתר עדיין אינם נגישים במלואם:"],
         items: [
-          "אולם התצוגה בתלת-ממד בדף הבית: הזזת רהיטים וסיבובם נעשים בעכבר או במגע בלבד. כל המוצרים שבו מוצגים גם ברשימות המוצרים הרגילות באתר.",
           "הזזת רהיטים בכלי \"עצבו חדר\" נעשית בעכבר או במגע. הגדלה, סיבוב, החלפה והסרה של פריט אפשריות גם מהכפתורים שלו, ורשימת הפריטים שבחדר מוצגת גם כטקסט.",
           "מודל התלת-ממד של מוצר מסתובב בגרירה בלבד. אותו מוצר מוצג גם בתמונות רגילות.",
           "שיחה עם העוזר הדיגיטלי מבוססת בינה מלאכותית, וייתכן שתשובותיו לא יהיו מדויקות תמיד.",
@@ -111,7 +110,7 @@ export const ACCESSIBILITY: Record<Lang, Statement> = {
           "Screen reader support: each page states its language and writing direction, and interactive parts have clear names.",
           "The layout adapts to the screen size and supports text enlarged in the browser.",
           "The site works with the Chrome, Edge, Firefox, Safari and Opera browsers, and with the NVDA, JAWS and VoiceOver screen readers.",
-          "Motion (the showroom) stops for visitors who set \"reduce motion\" on their device.",
+          "Motion (the turning catalogue on the home page) stops for visitors who set \"reduce motion\" on their device.",
         ],
       },
       {
@@ -127,7 +126,6 @@ export const ACCESSIBILITY: Record<Lang, Statement> = {
         title: "Parts that are not fully accessible",
         paragraphs: ["Despite our efforts, some parts of the site may not yet be fully accessible:"],
         items: [
-          "The 3D showroom on the home page: moving and turning furniture works with a mouse or touch only. Every product in it also appears in the regular product lists.",
           "Moving furniture in the room designer works with a mouse or touch. Resizing, turning, swapping and removing a piece also work from its buttons, and the list of pieces in the room is shown as text too.",
           "A product's 3D model turns by dragging only. The same product is also shown in regular photos.",
           "The assistant chat is powered by AI, and its answers may not always be accurate.",
