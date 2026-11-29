@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && vite build --ssr src/seo/entry.ts --outDir seo-build && node scripts/prerender.mjs",
+    "build": "tsc --noEmit && vite build && vite build --ssr src/seo/entry.ts --outDir seo-build && node scripts/prerender.mjs && node scripts/shopping-feed.mjs",
     "preview": "vite preview",
     "start": "node server/server.mjs",
     "build:preview": "SITE_BASE=./ vite build",

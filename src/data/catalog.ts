@@ -55,6 +55,9 @@ const TYPES = {
 
 export type ProductType = keyof typeof TYPES;
 
+// The Hebrew name of a product type, such as "ספה פינתית", for the Google Shopping feed.
+export const typeNameHe = (type: ProductType) => TYPES[type][0];
+
 type Row = [imageId: number, type: ProductType, he: string, en: string, listPrice: number, salePrice?: number, sku?: string, featured?: number];
 
 const ROWS: Record<CategoryId, Row[]> = {
