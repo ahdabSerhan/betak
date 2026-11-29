@@ -9,6 +9,12 @@ declare const process: { env: Record<string, string | undefined> };
 export default defineConfig({
   base: process.env.SITE_BASE ?? "/",
   plugins: [react()],
-  // In development the AI designer calls go to server/server.mjs (npm start).
-  server: { proxy: { "/api": "http://localhost:8080" } },
+  // In development the AI assistant and search ask the live site's server (override with AI_SERVER),
+  // so they answer like the real site; orders and the admin go to a local server/server.mjs.
+  server: {
+    proxy: {
+      "/api/designer": { target: process.env.AI_SERVER ?? "https://betak-website-230492521256.me-west1.run.app", changeOrigin: true },
+      "/api": "http://localhost:8080",
+    },
+  },
 });

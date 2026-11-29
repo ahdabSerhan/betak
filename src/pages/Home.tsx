@@ -3,6 +3,7 @@ import { useGSAP } from "@gsap/react";
 import { gsap } from "gsap";
 import { CategoryBento } from "../components/CategoryBento";
 import { HeroReel } from "../components/HeroReel";
+import { Dialog } from "../components/Dialog";
 import { DesignerPrompt } from "../components/DesignerPrompt";
 import { ProductCard } from "../components/ProductCard";
 import { Reveal } from "../components/Reveal";
@@ -12,7 +13,7 @@ import SplitText from "../components/bits/SplitText";
 import { PRODUCTS } from "../data/catalog";
 import { useShop } from "../state/ShopContext";
 import { asset } from "../lib/asset";
-import { calm, scrollToElement, smallScreen } from "../lib/motion";
+import { calm, smallScreen } from "../lib/motion";
 import { href } from "../lib/routes";
 
 const FEATURED = PRODUCTS.filter((product) => product.featured);
@@ -25,8 +26,8 @@ export function Home() {
   // The list is doubled so the marquee can loop without a gap.
   const marquee = [...t.values, ...t.values, ...t.values, ...t.values];
   const hero = useRef<HTMLElement>(null);
+  // The 3D showroom opens over the page, so it has the whole screen and the page keeps its place.
   const [touring, setTouring] = useState(false);
-  const tour = useRef<HTMLDivElement>(null);
   // The featured cards slide in sideways on wide screens; on phones they only fade up, so swiping the row stays steady.
   const phone = smallScreen();
 
@@ -43,12 +44,17 @@ export function Home() {
 
   return (
     <>
+      {touring && (
+        <Dialog label={t.showroomLabel} onClose={() => setTouring(false)}>
+          <div className="showroom tour-room"><Suspense fallback={null}><Showroom /></Suspense></div>
+        </Dialog>
+      )}
       <section className="showroom" ref={hero}>
         <HeroReel />
         <div className="showroom-copy">
           <SplitText tag="h1" text={t.heroTitle} splitType="words" effect="blur" trigger="load" delay={70} duration={1} textAlign="start" />
           <p>{t.heroText}</p>
-          <button type="button" className="btn gold small showroom-jump" onClick={() => scrollToElement(tour.current)}>✦ {t.showroomLabel}</button>
+          <button type="button" className="btn gold small showroom-jump" onClick={() => setTouring(true)}>✦ {t.showroomLabel}</button>
         </div>
         <div className="showroom-prompt"><DesignerPrompt /></div>
       </section>
@@ -65,17 +71,13 @@ export function Home() {
       </section>
 
       <section className="block wrap flush-top">
-        <div className={`showroom tour ${touring ? "open" : ""}`} ref={tour}>
-          {touring ? <Suspense fallback={null}><Showroom /></Suspense> : (
-            <>
-              <img className="showroom-still" src={asset("img/hero1.webp")} alt="" loading="lazy" />
-              <div className="tour-invite">
-                <span className="eyebrow">✦ {t.showroomLabel}</span>
-                <p>{t.showroomHint}</p>
-                <button type="button" className="btn gold" onClick={() => setTouring(true)}>{t.showroomEnter}</button>
-              </div>
-            </>
-          )}
+        <div className="showroom tour">
+          <img className="showroom-still" src={asset("img/hero1.webp")} alt="" loading="lazy" />
+          <div className="tour-invite">
+            <span className="eyebrow">✦ {t.showroomLabel}</span>
+            <p>{t.showroomHint}</p>
+            <button type="button" className="btn gold" onClick={() => setTouring(true)}>{t.showroomEnter}</button>
+          </div>
         </div>
       </section>
 

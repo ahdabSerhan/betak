@@ -62,11 +62,3 @@ export function keepWheel(event: WheelEvent) {
   event.preventDefault();
   (event as WheelEvent & { lenisStopPropagation?: boolean }).lenisStopPropagation = true;
 }
-
-// Scrolls smoothly to a part of the page (at once when the visitor asked for less motion).
-// The element's own scroll-margin-top keeps it clear of the sticky header.
-export function scrollToElement(element: Element | null) {
-  if (!element) return;
-  if (lenis) lenis.scrollTo(element as HTMLElement);
-  else element.scrollIntoView({ behavior: calm() ? "auto" : "smooth" });
-}

@@ -6,12 +6,14 @@ interface DialogProps {
   label: string;
   onClose: () => void;
   narrow?: boolean;
+  // Drops down from the top of the page instead of sitting in the middle.
+  top?: boolean;
   children: ReactNode;
 }
 
-// Centered modal; closes on Escape or a click on the backdrop. It is drawn at the end of <body>,
+// A modal, centered unless `top`; closes on Escape or a click on the backdrop. It is drawn at the end of <body>,
 // so a parent's stacking (a sticky column, an animation) cannot put page bars on top of it.
-export function Dialog({ label, onClose, narrow, children }: DialogProps) {
+export function Dialog({ label, onClose, narrow, top, children }: DialogProps) {
   const { t } = useShop();
 
   useEffect(() => {
@@ -23,7 +25,7 @@ export function Dialog({ label, onClose, narrow, children }: DialogProps) {
   return createPortal(
     <>
       <div className="scrim" />
-      <div className="modal" onClick={(event) => event.target === event.currentTarget && onClose()}>
+      <div className={top ? "modal top" : "modal"} onClick={(event) => event.target === event.currentTarget && onClose()}>
         <div className={narrow ? "sheet narrow" : "sheet"} role="dialog" aria-modal="true" aria-label={label}>
           <button className="close" onClick={onClose} aria-label={t.close}>✕</button>
           {children}

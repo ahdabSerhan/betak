@@ -33,18 +33,20 @@ export function pageLabel(route: string, t: ReturnType<typeof useShop>["t"], lan
 }
 
 // The products of one answer, with actions to buy them or see them together in 3D.
-function Suggestions({ pieces }: { pieces: Piece[] }) {
+// onLeave runs when an action moves the visitor on (to a product, the cart or the room), so a dialog around it can close.
+export function Suggestions({ pieces, onLeave }: { pieces: Piece[]; onLeave?: () => void }) {
   const { t, nameOf, addToCart, openCart, showInRoom } = useShop();
 
   const addAll = () => {
     pieces.forEach((piece) => addToCart(piece.product.id, piece.quantity));
+    onLeave?.();
     openCart();
   };
 
   return (
     <div className="agent-cards">
       {pieces.map(({ product, quantity }) => (
-        <a className="agent-card" href={productHref(product)} key={product.id}>
+        <a className="agent-card" href={productHref(product)} onClick={onLeave} key={product.id}>
           <img src={product.image} alt="" />
           <span>{nameOf(product)}{quantitySuffix(quantity)}</span>
           <b className="price">{money(product.price * quantity)}</b>
@@ -52,7 +54,7 @@ function Suggestions({ pieces }: { pieces: Piece[] }) {
       ))}
       <div className="agent-actions">
         <button className="btn gold small" onClick={addAll}>{t.agentAddAll} · {money(roomTotal(pieces))}</button>
-        <button className="btn ghost small" onClick={() => showInRoom(pieces)}>✦ {t.agentSeeRoom}</button>
+        <button className="btn ghost small" onClick={() => { onLeave?.(); showInRoom(pieces); }}>✦ {t.agentSeeRoom}</button>
       </div>
     </div>
   );
