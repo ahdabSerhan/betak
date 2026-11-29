@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
-import { CATEGORIES, isOnSale, PRODUCTS, type CategoryId } from "../data/catalog";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
+import { createPortal } from "react-dom";
+import { CATEGORIES, isOnSale, PRODUCTS, type CategoryId, type Product } from "../data/catalog";
 import { money } from "../lib/format";
 import { calm } from "../lib/motion";
 import { productHref } from "../lib/routes";
@@ -18,13 +19,65 @@ const GAP = 1.14;
 
 const mod = (value: number, size: number) => ((value % size) + size) % size;
 
-// The home header as a ring of product photos turning in 3D. Dragging spins it, and the card at the front
-// shows its name, price and add to cart. Chips swap the ring to another collection.
+// A clicked card's photo, enlarged in front of the visitor with its price and add to cart.
+// It is drawn at the end of <body>, so nothing on the page can sit on top of it.
+function RingZoom({ product, onClose }: { product: Product; onClose: () => void }) {
+  const { t, nameOf, addToCart, openCart } = useShop();
+  const close = useRef<HTMLButtonElement>(null);
+
+  // Focus moves into the enlarged view, Escape closes it, and focus returns to the card that opened it.
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    const onKey = (event: globalThis.KeyboardEvent) => event.key === "Escape" && onClose();
+    close.current?.focus();
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      opener?.focus();
+    };
+  }, [onClose]);
+
+  const addAndShowCart = () => {
+    addToCart(product.id);
+    onClose();
+    openCart();
+  };
+
+  return createPortal(
+    <>
+      <div className="scrim" />
+      <div className="modal" onClick={(event) => event.target === event.currentTarget && onClose()}>
+        <div className="ring-zoom" role="dialog" aria-modal="true" aria-label={nameOf(product)}>
+          <button className="close" ref={close} onClick={onClose} aria-label={t.close}>✕</button>
+          <img src={product.image} alt={nameOf(product)} />
+          <div className="ring-zoom-bar">
+            <div>
+              <b>{nameOf(product)}</b>
+              <div className="row price">
+                <span className="now">{money(product.price)}</span>
+                {isOnSale(product) && <span className="was">{money(product.listPrice)}</span>}
+              </div>
+            </div>
+            <button className="btn gold" onClick={addAndShowCart}>{t.add}</button>
+            <a className="btn ghost" href={productHref(product)} onClick={onClose}>{t.ringView}</a>
+          </div>
+        </div>
+      </div>
+    </>,
+    document.body,
+  );
+}
+
+// The home header as a ring of product photos turning in 3D. Dragging spins it, the card at the front shows
+// its name, price and add to cart, and a click on any card enlarges it in front of the visitor. Chips swap the ring to another collection.
 export function HeroRing() {
   const { t, lang, nameOf, addToCart, openCart } = useShop();
   const [category, setCategory] = useState<CategoryId>("sofas");
   const [front, setFront] = useState(0);
   const [playing, setPlaying] = useState(() => !calm());
+  // The product whose photo is enlarged in front of the visitor, if any.
+  const [zoomed, setZoomed] = useState<Product | null>(null);
+  const closeZoom = useCallback(() => setZoomed(null), []);
   const ring = useRef<HTMLDivElement>(null);
   // The ring's turn lives outside React state, so a frame of spinning does not re-render the cards.
   const spin = useRef({ angle: 0, target: null as number | null, held: false, dragging: false, moved: false, startX: 0, startAngle: 0 });
@@ -63,7 +116,7 @@ export function HeroRing() {
           state.angle = state.target;
           state.target = null;
         }
-      } else if (playing && !state.held && !state.dragging) {
+      } else if (playing && !zoomed && !state.held && !state.dragging) {
         state.angle -= SPIN * seconds;
       }
       ring.current?.style.setProperty("--angle", `${state.angle}deg`);
@@ -72,7 +125,7 @@ export function HeroRing() {
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [playing, step, products.length]);
+  }, [playing, zoomed, step, products.length]);
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     Object.assign(spin.current, { dragging: true, moved: false, startX: event.clientX, startAngle: spin.current.angle, target: null });
@@ -94,6 +147,13 @@ export function HeroRing() {
     const state = spin.current;
     if (state.dragging && state.moved) state.target = Math.round(state.angle / step) * step;
     state.dragging = false;
+  };
+
+  // A click (not the end of a drag) turns the card to the front and enlarges it.
+  const enlarge = (index: number) => {
+    if (spin.current.moved) return;
+    bringToFront(index);
+    setZoomed(products[index]);
   };
 
   const onKeyDown = (event: KeyboardEvent) => {
@@ -132,7 +192,7 @@ export function HeroRing() {
               key={product.id}
               className={index === front ? "ring-card front" : "ring-card"}
               style={{ "--i": index } as CSSProperties}
-              onClick={() => !spin.current.moved && bringToFront(index)}
+              onClick={() => enlarge(index)}
               onFocus={() => bringToFront(index)}
               aria-current={index === front}
               aria-label={nameOf(product)}
@@ -160,6 +220,7 @@ export function HeroRing() {
         <a className="btn light" href={productHref(shown)}>{t.ringView}</a>
         <button className="ring-pause" onClick={() => setPlaying(!playing)} aria-label={playing ? t.ringPause : t.ringPlay}>{playing ? "❚❚" : "▶"}</button>
       </div>
+      {zoomed && <RingZoom product={zoomed} onClose={closeZoom} />}
     </section>
   );
 }

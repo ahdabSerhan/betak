@@ -26,7 +26,7 @@ const FEATURED = PRODUCTS.filter((product) => product.featured);
 // whose pages turn; "room" is the room that furnishes itself as the visitor chooses;
 // "gallery" is the 3D gallery that glides through every collection; "showroom" is the first 3D showroom, with
 // furniture to move and turn.
-const HEADER: "floor" | "ring" | "film" | "catalogue" | "room" | "gallery" | "showroom" = "floor";
+const HEADER: "floor" | "ring" | "film" | "catalogue" | "room" | "gallery" | "showroom" = "ring";
 
 // three.js is heavy, so the 3D headers load on their own after the page shows.
 const Showroom = lazy(() => import("../showroom/Showroom"));

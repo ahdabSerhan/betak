@@ -1325,3 +1325,14 @@ body:has(.find) .agent-dock { display: none; }
 @media (prefers-reduced-motion: reduce) { .ring-stage { animation: none; } }
 /* Dragging a product in the floor showroom must not scroll the page sideways, but a vertical swipe still scrolls. */
 .floor-canvas { touch-action: pan-y; }
+/* A ring card enlarged in front of the visitor: the photo grows out of the middle of the screen. */
+.ring-zoom { position: relative; width: min(640px, 92vw, 74vh); background: var(--surface); color: var(--ink); border-radius: 22px; overflow: hidden; box-shadow: 0 40px 120px rgba(0, 0, 0, .55); animation: ring-zoom-in .45s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes ring-zoom-in { from { opacity: 0; scale: .45; } to { opacity: 1; scale: 1; } }
+.ring-zoom img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
+.ring-zoom .close { position: absolute; inset-block-start: 12px; inset-inline-end: 12px; width: 40px; height: 40px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .92); color: var(--ink); font-size: 16px; cursor: pointer; }
+.ring-zoom-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 18px; }
+.ring-zoom-bar > div { flex: 1; min-width: 180px; text-align: start; }
+.ring-zoom-bar b { font-family: var(--display); font-size: 20px; }
+.ring-zoom-bar .btn.gold { color: var(--ink); }
+.ring-zoom-bar .btn.gold:hover { color: #fff; }
+@media (prefers-reduced-motion: reduce) { .ring-zoom { animation: none; } }
