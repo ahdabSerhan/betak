@@ -1,3 +1,4 @@
+import { roomAround } from "../lib/designer";
 import { lazy, Suspense, useState, type PointerEvent } from "react";
 import { Configurator, DesignSummary } from "../components/Configurator";
 import { DesignDrawing } from "../components/DesignDrawing";
@@ -109,7 +110,7 @@ function Description({ paragraphs }: { paragraphs: string[] }) {
 }
 
 export function ProductPage({ product }: { product: Product }) {
-  const { t, lang, nameOf, addToCart, openCart, isSaved, toggleSaved, setDesign, designNote, designOf, mattressOf, setMattress, extraOf, priceOf } = useShop();
+  const { t, lang, nameOf, addToCart, openCart, showInRoom, isSaved, toggleSaved, setDesign, designNote, designOf, mattressOf, setMattress, extraOf, priceOf } = useShop();
   const [quantity, setQuantity] = useState(1);
   const [view, setView] = useState<View>("photos");
   const model = modelOf(product.id);
@@ -237,7 +238,7 @@ export function ProductPage({ product }: { product: Product }) {
           {buyRow}
           <div className="buy">
             <a className="btn wa grow" href={whatsappLink(question)} target="_blank" rel="noopener">{t.ask}</a>
-            <a className="btn ghost grow" href={href("designer")}>✦ {t.seeInRoom}</a>
+            <button type="button" className="btn ghost grow" onClick={() => showInRoom(roomAround(product))}>✦ {t.seeInRoom}</button>
           </div>
         </div>
       </div>

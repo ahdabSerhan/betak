@@ -25,7 +25,7 @@ const ORBIT = { reach: 0.9, periodMs: 2200 };
 // Dragging empty space looks around; dragging a focused product walks around it.
 const LOOK = { speed: 0.012, x: 6, y: 1.2 };
 const WALK = { speed: 0.006, angle: 1.35, near: 0.55, far: 1.5, wheel: 0.001 };
-const TURN = { drag: 0.012, wheel: 0.004 };
+const TURN = { drag: 0.012 };
 // A press that moves less than this many pixels is a click, not a drag.
 const CLICK_SLOP = 5;
 const RIGHT_BUTTON = 2;
@@ -293,15 +293,13 @@ export default function Showroom() {
       focusOn.current(aim(event).hit);
     };
 
-    // The wheel turns the piece under the pointer and zooms a focused product; elsewhere the page scrolls as usual.
+    // The wheel always scrolls the page, so the visitor is never held in the showroom.
+    // Only a pinch (which browsers send as a wheel with ctrl) zooms a focused product.
     const onWheel = (event: WheelEvent) => {
-      aim(event);
-      const piece = pieceUnderPointer();
-      if (!piece && !view.current.focus) return;
+      if (!event.ctrlKey || !view.current.focus) return;
       keepWheel(event);
       touched.current = true;
-      if (piece) piece.rotation.y += event.deltaY * TURN.wheel;
-      else look.distance = THREE.MathUtils.clamp(look.distance + event.deltaY * WALK.wheel, WALK.near, WALK.far);
+      look.distance = THREE.MathUtils.clamp(look.distance + event.deltaY * WALK.wheel, WALK.near, WALK.far);
     };
 
     const setGoal = (now: number) => {
