@@ -86,6 +86,20 @@ export const trackBeginCheckout = (items: AnalyticsItem[]) => track("begin_check
 export const trackPurchase = (number: number, total: number, items: AnalyticsItem[], payment: "phone" | "card") =>
   track("purchase", { transaction_id: String(number), currency: CURRENCY, value: total, payment_type: payment, items });
 
+// A press on any phone link is counted as a call, and on any WhatsApp link as a WhatsApp contact.
+// `place` is the page it happened on, so the store sees which pages bring calls.
+function trackContactClicks() {
+  document.addEventListener("click", (event) => {
+    const link = (event.target as Element | null)?.closest?.("a[href]");
+    const address = link?.getAttribute("href") ?? "";
+    const place = window.location.pathname;
+    if (address.startsWith("tel:")) track("click_call", { place });
+    else if (/wa\.me|whatsapp\.com/.test(address)) track("click_whatsapp", { place });
+  });
+}
+
+if (typeof document !== "undefined") trackContactClicks();
+
 // A card order is remembered until the customer comes back from the payment page.
 export function rememberPendingOrder(order: PendingOrder) {
   try {
