@@ -5,6 +5,7 @@ import { CategoryBento } from "../components/CategoryBento";
 import { DesignerPrompt } from "../components/DesignerPrompt";
 import { HeroFilm } from "../components/HeroFilm";
 import { HeroBook } from "../components/HeroBook";
+import { HeroMagazine } from "../components/HeroMagazine";
 import { HeroRing } from "../components/HeroRing";
 import { HeroRoom } from "../components/HeroRoom";
 import { ProductCard } from "../components/ProductCard";
@@ -21,12 +22,13 @@ import { href } from "../lib/routes";
 const FEATURED = PRODUCTS.filter((product) => product.featured);
 
 // Which header the home page shows. Change this one word to try another:
+// "magazine" is an open furniture magazine on a table whose pages turn, one product a page;
 // "floor" is yesterday's 3D showroom with real product photos standing on the floor, to drag and choose;
 // "ring" is product photos turning in a 3D ring that the visitor spins; "film" is wide room photos that fade into each other, with a dot on each product; "catalogue" is the open book
 // whose pages turn; "room" is the room that furnishes itself as the visitor chooses;
 // "gallery" is the 3D gallery that glides through every collection; "showroom" is the first 3D showroom, with
 // furniture to move and turn.
-const HEADER: "floor" | "ring" | "film" | "catalogue" | "room" | "gallery" | "showroom" = "ring";
+const HEADER: "magazine" | "floor" | "ring" | "film" | "catalogue" | "room" | "gallery" | "showroom" = "magazine";
 
 // three.js is heavy, so the 3D headers load on their own after the page shows.
 const Showroom = lazy(() => import("../showroom/Showroom"));
@@ -54,7 +56,7 @@ export function Home() {
 
   return (
     <>
-      {HEADER === "floor" ? (
+      {HEADER === "magazine" ? <HeroMagazine /> : HEADER === "floor" ? (
         <section className="showroom" ref={hero}>
           <img className="showroom-still" src={asset("img/hero1.webp")} alt="" />
           <Suspense fallback={null}><FloorShowroom /></Suspense>
