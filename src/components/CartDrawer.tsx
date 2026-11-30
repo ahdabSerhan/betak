@@ -2,9 +2,10 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { newCheckoutId, reachable, saveDraft, type CheckoutDraft } from "../lib/checkouts";
 import { slotForProduct } from "../lib/designer";
 import { money, whatsappLink } from "../lib/format";
-import { addressLine, paymentConfig, saveOrder, type Address, type NewOrder, type PayWith } from "../lib/orders";
+import { addressLine, paymentConfig, saveOrder, type Address, type NewOrder, type PayChoice, type PaymentConfig, type PayWith } from "../lib/orders";
 import { href } from "../lib/routes";
 import { useShop, type CartLine } from "../state/ShopContext";
+import { PaymentDialog } from "./PaymentDialog";
 
 function CartRow({ line }: { line: CartLine }) {
   const { t, nameOf, addToCart, designNote, priceOf } = useShop();
@@ -40,12 +41,15 @@ function Field({ label, required, children }: { label: string; required?: boolea
 }
 
 export function CartDrawer() {
-  const { t, lang, nameOf, cartLines, cartTotal, closeCart, clearCart, showInRoom, designNote, sizeOf, priceOf } = useShop();
+  const { t, lang, nameOf, cartLines, cartTotal, closeCart, showInRoom, designNote, sizeOf, priceOf } = useShop();
   const c = t.checkout;
   const [details, setDetails] = useState(EMPTY_DETAILS);
   const [address, setAddress] = useState(EMPTY_ADDRESS);
-  const [payments, setPayments] = useState({ card: false, maxPayments: 1 });
+  const [payments, setPayments] = useState<PaymentConfig>({ card: false, maxPayments: 1, wallets: [] });
   const [payWith, setPayWith] = useState<PayWith>("phone");
+  const [pay, setPay] = useState<PayChoice>({ method: "card", payments: 1 });
+  // The secure payment page of an order that was just saved, shown in a window over the site.
+  const [paying, setPaying] = useState<{ url: string; number: number } | null>(null);
   const [sending, setSending] = useState(false);
   const [message, setMessage] = useState("");
   const checkoutId = useRef(newCheckoutId());
@@ -58,7 +62,7 @@ export function CartDrawer() {
   const field = (key: keyof typeof details) => ({ value: details[key], onChange: (event: { target: { value: string } }) => setDetails({ ...details, [key]: event.target.value }) });
   const addressField = (key: keyof Address) => ({ value: address[key], onChange: (event: { target: { value: string } }) => setAddress({ ...address, [key]: event.target.value }) });
 
-  // Card payment is offered only when the server has UPay set up.
+  // Card payment is offered only when the server has a clearing company set up.
   useEffect(() => {
     paymentConfig().then((config) => {
       setPayments(config);
@@ -94,7 +98,7 @@ export function CartDrawer() {
   // The sofa sizes the server prices the line by (none for a product sold as it is).
   const orderLines = () => cartLines.map(({ product, quantity }) => ({ productId: product.id, name: product.name.he, sku: product.sku, design: designNote(product) ?? "", quantity, price: priceOf(product), size: sizeOf(product) }));
 
-  const newOrder = (): NewOrder => ({ ...details, address, payWith, lang, lines: orderLines(), checkoutId: checkoutId.current });
+  const newOrder = (): NewOrder => ({ ...details, address, payWith, pay, lang, lines: orderLines(), checkoutId: checkoutId.current });
 
   // While the customer fills the form, a short draft (name, phone, email, city, cart) is saved,
   // so the store sees checkouts that were never finished. It waits for a pause in typing.
@@ -125,7 +129,8 @@ export function CartDrawer() {
     await draftSending.current;
   };
 
-  // A card order is saved, then the customer moves to UPay's payment page. The card never touches this site.
+  // A card order is saved, then the clearing company's payment page opens in a window over the site.
+  // The card is typed on that page and never touches this site.
   const payByCard = async () => {
     setMessage(c.toPaymentNow);
     await settleDraft();
@@ -134,8 +139,9 @@ export function CartDrawer() {
       setSending(false);
       return setMessage(c.payError);
     }
-    clearCart();
-    window.location.assign(saved.payUrl);
+    setSending(false);
+    setMessage("");
+    setPaying({ url: saved.payUrl, number: saved.number });
   };
 
   // A phone order is saved for the store's orders page, then WhatsApp opens. WhatsApp opens even if saving fails.
@@ -224,6 +230,30 @@ export function CartDrawer() {
                     <span><b>{c.payCard}</b><small className="muted">{c.payCardNote(payments.maxPayments)}</small></span>
                   </label>
                 )}
+                {payments.card && payWith === "card" && (
+                  <div className="pay-how">
+                    {payments.wallets.length > 0 && (
+                      <div className="pay-methods" role="radiogroup" aria-label={c.payMethod}>
+                        {(["card", ...payments.wallets] as const).map((method) => (
+                          <label className="pay-method" key={method}>
+                            <input type="radio" name="pay-method" value={method} checked={pay.method === method} onChange={() => setPay({ method, payments: method === "card" ? pay.payments : 1 })} />
+                            <span>{c.payMethods[method]}</span>
+                          </label>
+                        ))}
+                      </div>
+                    )}
+                    {pay.method === "card" && payments.maxPayments > 1 && (
+                      <label className="pay-installments">
+                        <span>{c.payInstallments}</span>
+                        <select value={pay.payments} onChange={(event) => setPay({ method: "card", payments: Number(event.target.value) })}>
+                          {Array.from({ length: payments.maxPayments }, (_, index) => index + 1).map((count) => (
+                            <option value={count} key={count}>{c.payInstallmentsOption(count, money(cartTotal / count))}</option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                  </div>
+                )}
                 <label className="pay-option">
                   <input type="radio" name="pay-with" value="phone" checked={payWith === "phone"} onChange={() => setPayWith("phone")} />
                   <span><b>{c.payPhone}</b><small className="muted">{c.payPhoneNote}</small></span>
@@ -248,6 +278,7 @@ export function CartDrawer() {
           <button className="btn ghost" onClick={closeCart}>{t.keep}</button>
         </footer>
       </aside>
+      {paying && <PaymentDialog url={paying.url} number={paying.number} onClose={() => setPaying(null)} />}
     </>
   );
 }

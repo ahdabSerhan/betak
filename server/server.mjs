@@ -12,7 +12,8 @@ import { cleanMessage, createMessageStore } from "./messages.mjs";
 import { cleanCheckout, createCheckoutStore, validCheckoutId } from "./checkouts.mjs";
 import { alertsEnabled, messageAlert, sendAlert } from "./mail.mjs";
 import { orderMails, orderSheet } from "./order-sheet.mjs";
-import { newPayment, paymentConfig, paymentsEnabled, paymentUrl, readReport } from "./upay.mjs";
+import * as invoice4u from "./invoice4u.mjs";
+import * as upay from "./upay.mjs";
 
 const PORT = Number(process.env.PORT ?? 8080);
 const MODEL = process.env.GEMINI_MODEL ?? "gemini-3.8-flash";
@@ -102,6 +103,9 @@ const PRICES = existsSync(join(SITE_ROOT, "prices.json")) ? JSON.parse(readFileS
 const SIZE_PRICES = existsSync(join(SITE_ROOT, "size-prices.json")) ? JSON.parse(readFileSync(join(SITE_ROOT, "size-prices.json"), "utf8")) : {};
 const priceOf = (productId, size) => linePrice(PRICES[productId], SIZE_PRICES[productId], size);
 
+// Card payments go through Invoice4U when its key is set, and through UPay otherwise.
+const cashier = invoice4u.paymentsEnabled() ? invoice4u : upay;
+
 // This site's own address, for the links UPay sends the customer and its report back to.
 function siteUrl(request) {
   if (process.env.PUBLIC_SITE_URL) return process.env.PUBLIC_SITE_URL.replace(/\/$/, "");
@@ -120,6 +124,16 @@ async function mailOrder(order, request) {
   }
 }
 
+// The address of the payment page for a saved card order, or "" when the cashier could not open one.
+// The order stays saved either way, so the store can still call the customer.
+async function payPage(order, input, request) {
+  if (cashier === upay) return upay.paymentUrl(order, siteUrl(request));
+  return invoice4u.paymentUrl(order, siteUrl(request), invoice4u.cleanChoice(input?.pay)).catch((error) => {
+    console.error(error.message);
+    return "";
+  });
+}
+
 // A visitor sends an order from the cart; the answer carries its order number,
 // and for a card payment the address of UPay's payment page.
 async function handleNewOrder(request, response) {
@@ -128,15 +142,15 @@ async function handleNewOrder(request, response) {
     const input = await readJson(request);
     const { order, error } = cleanOrder(input, priceOf);
     if (error) return sendJson(response, 400, { error });
-    if (order.payWith === "card" && !paymentsEnabled()) return sendJson(response, 409, { error: "payments-off" });
-    if (order.payWith === "card") order.payment = newPayment();
+    if (order.payWith === "card" && !cashier.paymentsEnabled()) return sendJson(response, 409, { error: "payments-off" });
+    if (order.payWith === "card") order.payment = cashier.newPayment();
     const saved = await orders.add(order);
     // The checkout became an order; its draft is kept, marked with the order number. The order is saved either way.
     if (validCheckoutId(input?.checkoutId)) await checkouts.markOrdered(input.checkoutId, saved.number).catch((error) => console.error("Draft not marked:", error.message));
     // The emails go out before answering, since Cloud Run slows the CPU once a response is sent.
     await mailOrder(saved, request);
     // The total is the server's own, so the customer sees what the store will charge.
-    if (saved.payment) return sendJson(response, 201, { number: saved.number, total: saved.total, payUrl: paymentUrl(saved, siteUrl(request)) });
+    if (saved.payment) return sendJson(response, 201, { number: saved.number, total: saved.total, payUrl: await payPage(saved, input, request) });
     sendJson(response, 201, { number: saved.number, total: saved.total });
   } catch (error) {
     // The cart still sends the order on WhatsApp when this fails.
@@ -196,7 +210,27 @@ async function handlePaymentReport(request, response, url) {
     if (!order || expected.length === 0 || expected.length !== token.length || !timingSafeEqual(expected, Buffer.from(token))) {
       return sendJson(response, 404, { error: "Unknown order" });
     }
-    await orders.setPayment(order.id, { ...order.payment, ...readReport(fields, order) });
+    await orders.setPayment(order.id, { ...order.payment, ...upay.readReport(fields, order) });
+    response.writeHead(200, { "content-type": "text/plain", "cache-control": "no-store" });
+    response.end("OK");
+  } catch (error) {
+    console.error(error);
+    sendJson(response, 500, { error: "Could not record the payment." });
+  }
+}
+
+// Invoice4U reports a payment to the address the order gave it; the token in that address must match the order's.
+async function handleInvoice4uCallback(request, response, url) {
+  try {
+    const body = request.method === "POST" ? await readBody(request) : "";
+    const token = url.searchParams.get("token") ?? "";
+    const number = url.searchParams.get("order") ?? "";
+    const order = /^\d+$/.test(number) ? await orders.get(number) : null;
+    const expected = Buffer.from(order?.payment?.token ?? "");
+    if (!order || expected.length === 0 || expected.length !== token.length || !timingSafeEqual(expected, Buffer.from(token))) {
+      return sendJson(response, 404, { error: "Unknown order" });
+    }
+    await orders.setPayment(order.id, { ...order.payment, ...invoice4u.readCallback(body, order) });
     response.writeHead(200, { "content-type": "text/plain", "cache-control": "no-store" });
     response.end("OK");
   } catch (error) {
@@ -361,7 +395,8 @@ createServer((request, response) => {
   const draft = pathname.match(/^\/api\/checkouts\/([a-f0-9]{32})$/);
   if (draft) return request.method === "PUT" ? handleCheckoutDraft(request, response, draft[1]) : sendJson(response, 405, { error: "Use PUT" });
   if (pathname.startsWith("/api/admin/")) return handleAdmin(request, response, pathname);
-  if (pathname === "/api/payments/config") return sendJson(response, 200, paymentConfig());
+  if (pathname === "/api/payments/config") return sendJson(response, 200, cashier.paymentConfig());
+  if (pathname === "/api/invoice4u/callback") return handleInvoice4uCallback(request, response, url);
   if (pathname === "/api/upay/ipn") return handlePaymentReport(request, response, url);
   if (request.method !== "GET" && request.method !== "HEAD") return sendJson(response, 405, { error: "Method not allowed" });
   const host = request.headers.host ?? "";

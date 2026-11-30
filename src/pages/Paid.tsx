@@ -3,7 +3,7 @@ import { money } from "../lib/format";
 import { href } from "../lib/routes";
 import { useShop } from "../state/ShopContext";
 
-// Where UPay sends the customer back after the payment page, at /paid?order=5001&total=4990.00.
+// Where the clearing company sends the customer back after the payment page, at /paid?order=5001&total=4990.00.
 export function Paid() {
   const { t, clearCart } = useShop();
   const params = new URLSearchParams(window.location.search);
@@ -14,6 +14,11 @@ export function Paid() {
 
   // The cart is already ordered, also when the customer comes back in another tab.
   useEffect(() => clearCart(), [clearCart]);
+
+  // When the payment page was open in a window over the site, this page takes over the whole tab.
+  useEffect(() => {
+    if (window.top && window.top !== window.self) window.top.location.replace(window.location.href);
+  }, []);
 
   return (
     <div className="wrap page stack paid-page">

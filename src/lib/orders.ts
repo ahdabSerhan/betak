@@ -26,6 +26,20 @@ export interface Address {
 
 export type PayWith = "card" | "phone";
 
+// How a card order is paid: by card, in one payment or several, or with a wallet the store offers.
+export type PayMethod = "card" | "bit" | "applepay" | "googlepay";
+export interface PayChoice {
+  method: PayMethod;
+  payments: number;
+}
+
+// What the server offers for paying online.
+export interface PaymentConfig {
+  card: boolean;
+  maxPayments: number;
+  wallets: PayMethod[];
+}
+
 export interface NewOrder {
   firstName: string;
   lastName: string;
@@ -35,6 +49,7 @@ export interface NewOrder {
   address: Address;
   elevator: "" | "yes" | "no";
   payWith: PayWith;
+  pay?: PayChoice;
   note: string;
   lang: string;
   lines: OrderLine[];
@@ -42,9 +57,9 @@ export interface NewOrder {
   checkoutId?: string;
 }
 
-// What UPay reported about a card payment; orders from before card payments have none.
+// What the clearing company reported about a card payment; orders from before card payments have none.
 export interface Payment {
-  method: "upay";
+  method: "upay" | "invoice4u";
   status: "pending" | "reported" | "failed" | "amount-mismatch";
   live: boolean;
   amount?: number | null;
@@ -71,7 +86,7 @@ export interface Order extends Omit<NewOrder, "firstName" | "lastName" | "phone2
   createdAt: string;
 }
 
-// Saves the order. A card order also gets the address of UPay's payment page.
+// Saves the order. A card order also gets the address of the secure payment page.
 export async function saveOrder(order: NewOrder): Promise<{ number: number; total: number; payUrl?: string } | null> {
   try {
     const response = await fetch("/api/orders", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(order) });
@@ -83,13 +98,15 @@ export async function saveOrder(order: NewOrder): Promise<{ number: number; tota
   }
 }
 
-// Whether card payment is set up on the server, and the most installments offered.
-export async function paymentConfig(): Promise<{ card: boolean; maxPayments: number }> {
+const NO_PAYMENTS: PaymentConfig = { card: false, maxPayments: 1, wallets: [] };
+
+// Whether card payment is set up on the server, the most installments offered, and the wallets offered.
+export async function paymentConfig(): Promise<PaymentConfig> {
   try {
     const response = await fetch("/api/payments/config");
-    return response.ok ? await response.json() : { card: false, maxPayments: 1 };
+    return response.ok ? { ...NO_PAYMENTS, ...(await response.json()) } : NO_PAYMENTS;
   } catch {
-    return { card: false, maxPayments: 1 };
+    return NO_PAYMENTS;
   }
 }
 
