@@ -1295,6 +1295,8 @@ body:has(.find) .agent-dock { display: none; }
 @keyframes ring-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
 .ring-hero::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 70% 60% at 50% 55%, transparent 40%, rgba(20, 12, 6, .7)); }
 .ring-copy h1 em { font-style: normal; color: #f0d49a; }
+/* Phones: the gold line starts on its own line so neither sentence breaks in the middle. */
+@media (max-width: 720px) { .ring-copy h1 em { display: block; text-wrap: balance; } }
 .ring-copy h1 { color: var(--cream); font-size: clamp(30px, 4vw, 58px); line-height: 1.1; text-shadow: 0 2px 24px rgba(0, 0, 0, .35); }
 .ring-copy p { margin: 4px 0 0; opacity: .85; }
 .ring-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
