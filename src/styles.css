@@ -1356,3 +1356,11 @@ body:has(.find) .agent-dock { display: none; }
 /* The discount shows only on the front card, and reads left to right ("-17%") in both languages. */
 .ring-sale { direction: ltr; }
 .ring-card:not(.front) .ring-sale { display: none; }
+/* The microphone in the search box; it turns red and pulses while it is listening. */
+.search-mic { flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink); cursor: pointer; }
+.search-mic:hover { background: var(--paper); }
+.head-search-box .search-mic svg { opacity: 1; }
+.search-mic.on { background: #c0392b; color: #fff; animation: mic-on 1.2s infinite; box-shadow: 0 0 0 0 rgba(214, 69, 65, .7); }
+
+/* On phones the header tools never grow wider than the screen, so the page cannot scroll sideways. */
+@media (max-width: 760px) { .tools { max-width: 100%; min-width: 0; } .head-search { min-width: 0; } }
