@@ -1,4 +1,6 @@
 import { usePersistentState } from "../hooks/usePersistentState";
+import { useEffect } from "react";
+import { startAnalytics } from "../lib/analytics";
 import { href } from "../lib/routes";
 import { useShop } from "../state/ShopContext";
 
@@ -6,6 +8,10 @@ import { useShop } from "../state/ShopContext";
 export function CookieNotice() {
   const { t } = useShop();
   const [accepted, setAccepted] = usePersistentState("betak-cookies-accepted", false);
+  // Once the visitor agrees (and the choice is saved), analytics may start.
+  useEffect(() => {
+    if (accepted) void startAnalytics();
+  }, [accepted]);
   if (accepted) return null;
 
   return (

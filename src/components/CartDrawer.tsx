@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { rememberPendingOrder, trackBeginCheckout, trackPurchase, type AnalyticsItem } from "../lib/analytics";
 import { newCheckoutId, reachable, saveDraft, type CheckoutDraft } from "../lib/checkouts";
 import { slotForProduct } from "../lib/designer";
 import { money, whatsappLink } from "../lib/format";
@@ -98,6 +99,13 @@ export function CartDrawer() {
   // The sofa sizes the server prices the line by (none for a product sold as it is).
   const orderLines = () => cartLines.map(({ product, quantity }) => ({ productId: product.id, name: product.name.he, sku: product.sku, design: designNote(product) ?? "", quantity, price: priceOf(product), size: sizeOf(product) }));
 
+  const analyticsItems = (): AnalyticsItem[] => cartLines.map(({ product, quantity }) => ({ item_id: String(product.id), item_name: product.name.he, item_category: product.category, price: priceOf(product), quantity }));
+
+  // Opening the cart with products in it is counted as a checkout started.
+  useEffect(() => {
+    if (cartLines.length > 0) trackBeginCheckout(analyticsItems());
+  }, []);
+
   const newOrder = (): NewOrder => ({ ...details, address, payWith, pay, lang, lines: orderLines(), checkoutId: checkoutId.current });
 
   // While the customer fills the form, a short draft (name, phone, email, city, cart) is saved,
@@ -139,6 +147,8 @@ export function CartDrawer() {
       setSending(false);
       return setMessage(c.payError);
     }
+    // The order is counted in analytics when the customer returns from paying.
+    rememberPendingOrder({ number: saved.number, total: saved.total, items: analyticsItems() });
     setSending(false);
     setMessage("");
     setPaying({ url: saved.payUrl, number: saved.number });
@@ -152,6 +162,7 @@ export function CartDrawer() {
     const saved = await saveOrder(newOrder());
     // Changes after this order belong to a new checkout.
     if (saved) {
+      trackPurchase(saved.number, saved.total, analyticsItems(), "phone");
       checkoutId.current = newCheckoutId();
       orderedKey.current = draftKey;
     }

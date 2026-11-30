@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { trackPaidOrder } from "../lib/analytics";
 import { money } from "../lib/format";
 import { href } from "../lib/routes";
 import { useShop } from "../state/ShopContext";
@@ -14,6 +15,9 @@ export function Paid() {
 
   // The cart is already ordered, also when the customer comes back in another tab.
   useEffect(() => clearCart(), [clearCart]);
+
+  // The paid order is counted in analytics, with its number and value.
+  useEffect(() => trackPaidOrder(number), [number]);
 
   // When the payment page was open in a window over the site, this page takes over the whole tab.
   useEffect(() => {

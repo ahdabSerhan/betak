@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { productById, type Product } from "../data/catalog";
 import { navigate } from "../hooks/useRoute";
+import { trackAddToCart } from "../lib/analytics";
 import { usePersistentState } from "../hooks/usePersistentState";
 import { describeDesign, isMattress, mattressSize, rulesFor, savedDesign, sizeExtra, sizeKey, sizeLabel, type Design } from "../lib/custom";
 import type { Piece } from "../lib/designer";
@@ -103,6 +104,8 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   useEffect(() => loadEsentrixWidget(lang), [lang]);
 
   const addToCart = useCallback((productId: number, quantity = 1) => {
+    const added = productById(productId);
+    if (added && quantity > 0) trackAddToCart({ item_id: String(added.id), item_name: added.name.he, item_category: added.category, price: added.price, quantity });
     setCart((current) => {
       const next = { ...current, [productId]: (current[productId] ?? 0) + quantity };
       if (next[productId] <= 0) delete next[productId];

@@ -19,6 +19,7 @@ Vite + React 19 + TypeScript, plain CSS, three.js. Hebrew (RTL) and English.
 - `scripts/prerender.mjs` + `src/seo/entry.ts`: static pages with titles, meta, canonical and JSON-LD.
 - `server/server.mjs`: no-dependency Node server. `server/redirects.json` maps old betak.co.il addresses to new ones (301).
 - Orders: the cart form saves each order (`src/lib/orders.ts` → `POST /api/orders`, `server/orders.mjs`, Firestore) then opens WhatsApp. The private page `/admin/orders` (`src/pages/AdminOrders.tsx`) needs Google sign-in with an account in `ADMIN_EMAILS` (`server/admin-auth.mjs`). Setup in README.
+- Google Analytics: `src/lib/analytics.ts` sends GA4 shop events (view_item, add_to_cart, begin_checkout, purchase with order number and value) once the visitor accepts the cookie notice. Turned on by `GA_MEASUREMENT_ID` (e.g. G-ABC123) on the server.
 - Card payments (Invoice4U): `server/invoice4u.mjs` asks Invoice4U for a hosted payment page (`INVOICE4U_API_KEY`, a secret; `INVOICE4U_QA=1` for their test system; `INVOICE4U_WALLETS=bit,applepay,googlepay`; `INVOICE4U_INVOICE=1`), shown in `src/components/PaymentDialog.tsx`; Invoice4U reports back to `/api/invoice4u/callback`. Used when the key is set; otherwise UPay below.
 - Card payments: `server/upay.mjs` sends card orders to UPay's hosted payment page (`UPAY_EMAIL`, `UPAY_LIVE`); UPay reports back to `/api/upay/ipn`, the customer returns to `/paid`.
 - AI agent: `src/lib/agent.ts` calls `/api/designer`, which calls Gemini on Vertex AI (`GEMINI_MODEL`, default gemini-3.8-flash).

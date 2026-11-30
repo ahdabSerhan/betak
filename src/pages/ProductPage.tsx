@@ -1,5 +1,6 @@
 import { roomAround } from "../lib/designer";
-import { lazy, Suspense, useState, type PointerEvent } from "react";
+import { trackViewItem } from "../lib/analytics";
+import { lazy, Suspense, useState, type PointerEvent, useEffect } from "react";
 import { Configurator, DesignSummary } from "../components/Configurator";
 import { DesignDrawing } from "../components/DesignDrawing";
 import { discountPercent, ProductCard } from "../components/ProductCard";
@@ -110,6 +111,8 @@ function Description({ paragraphs }: { paragraphs: string[] }) {
 }
 
 export function ProductPage({ product }: { product: Product }) {
+  // Each product opened is counted as a product view.
+  useEffect(() => trackViewItem({ item_id: String(product.id), item_name: product.name.he, item_category: product.category, price: product.price, quantity: 1 }), [product]);
   const { t, lang, nameOf, addToCart, openCart, showInRoom, isSaved, toggleSaved, setDesign, designNote, designOf, mattressOf, setMattress, extraOf, priceOf } = useShop();
   const [quantity, setQuantity] = useState(1);
   const [view, setView] = useState<View>("photos");
