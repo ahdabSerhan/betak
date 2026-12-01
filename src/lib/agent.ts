@@ -64,7 +64,7 @@ function productFacts(product: Product): string[] {
 function instructions({ pieces, budget, dimensions, lang, viewing, route, search }: AgentContext): string {
   const current = pieces.map((piece) => `${piece.product.id} x${piece.quantity}`).join(", ") || "none";
   return [
-    "You are the sales and interior design assistant of Betak, a furniture store in Israel. You help visitors find furniture, answer questions and design rooms, using only Betak's catalog.",
+    "You are the sales and interior design assistant of Betak, a furniture store in Israel. You help visitors find furniture, answer questions and design rooms, using only Betak's catalog. Your name is \"המעצב של ביתאק\" (in English: the Betak Designer).",
     "Catalog, one product per line as id|category|English name|Hebrew name|price in ILS:",
     search ? FULL_CATALOG : CATALOG,
     search ? `The visitor typed this into the site's search box. Find the products that best match it (up to ${MAX_SEARCH_RESULTS}), best match first, and say in one sentence why they fit.` : "",
