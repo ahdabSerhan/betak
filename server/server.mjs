@@ -4,6 +4,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
+import { gzipSync } from "node:zlib";
 import { extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { adminConfig, checkAdmin, passwordSignIn } from "./admin-auth.mjs";
@@ -114,6 +115,8 @@ const PAGE_TEMPLATE = existsSync(join(SITE_ROOT, "template.html")) ? readFileSyn
 const PUBLIC_URL = (process.env.SITE_URL ?? "https://betak.co.il").replace(/\/$/, "");
 // How long the store's changes are remembered before the database is read again.
 const CATALOG_FRESH_MS = 30_000;
+// How many products are written to the database at a time when the whole catalog is copied in.
+const IMPORT_BATCH = 10;
 const KNOWN = { categories: BUILT_IN.categories.map((category) => category.id), types: Object.keys(BUILT_IN.types) };
 
 let saved = { products: [], readAt: 0 };
@@ -182,10 +185,12 @@ function productPage(product) {
     `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>`,
   ].join("\n    ");
   const body = [
+    `<p><a href="/">דף הבית</a> / <a href="/${product.category}">${escapeHtml(product.categoryName)}</a></p>`,
     `<h1>${escapeHtml(product.name.he)}</h1>`,
     `<p>מחיר: ${product.price.toLocaleString("en-US")} ₪</p>`,
     ...product.description.he.map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`),
     product.specs.he.length ? `<ul>${product.specs.he.map((spec) => `<li>${escapeHtml(spec)}</li>`).join("")}</ul>` : "",
+    product.photos.map((photo, index) => `<img src="${photo}" alt="${escapeHtml(product.name.he)}${index ? ` ${index + 1}` : ""}" width="600" height="600" />`).join(""),
   ].join("");
   return PAGE_TEMPLATE.replace(/<title>[^<]*<\/title>/, head).replace('<div id="root"></div>', `<div id="root"><main>${body}</main></div>`);
 }
@@ -205,9 +210,16 @@ const sendText = (response, type, text, cache = "public, max-age=300") => {
 
 // The parts of the site that follow the live catalog: the store's changes, uploaded photos, the Google
 // feed, the sitemap and the pages of changed products. Returns false when the address is none of them.
-async function serveLiveCatalog(pathname, response) {
+let packed = { readAt: -1, body: Buffer.alloc(0) };
+
+async function serveLiveCatalog(pathname, request, response) {
   if (pathname === "/api/catalog") {
-    sendJson(response, 200, { products: await savedProducts() });
+    const products = await savedProducts();
+    // With every product in the database this answer is large, so it is compressed once per read of the database.
+    if (packed.readAt !== saved.readAt) packed = { readAt: saved.readAt, body: gzipSync(JSON.stringify({ products })) };
+    const gzip = String(request.headers["accept-encoding"] ?? "").includes("gzip");
+    response.writeHead(200, { "content-type": "application/json", "cache-control": "public, max-age=30", ...(gzip ? { "content-encoding": "gzip" } : {}) });
+    response.end(gzip ? packed.body : JSON.stringify({ products }));
     return true;
   }
   const photo = pathname.match(/^\/img\/u\/([a-f0-9]{24})\.webp$/);
@@ -429,7 +441,18 @@ async function handleAdmin(request, response, pathname) {
     }
     // The catalog page: every product as it is now, and what the store may choose from.
     if (pathname === "/api/admin/products" && request.method === "GET") {
-      return sendJson(response, 200, { products: await liveCatalog(true), categories: BUILT_IN.categories, types: BUILT_IN.types });
+      const products = await liveCatalog(true);
+      return sendJson(response, 200, { products, categories: BUILT_IN.categories, types: BUILT_IN.types, inDatabase: saved.products.length });
+    }
+    // Copies every built-in product that is not in the database yet into it, so the database holds the
+    // whole catalog. Products the store already saved are never overwritten.
+    if (pathname === "/api/admin/products/import" && request.method === "POST") {
+      const have = new Set((await savedProducts(true)).map((record) => record.id));
+      const missing = BUILT_IN.products.filter((record) => !have.has(record.id));
+      for (let start = 0; start < missing.length; start += IMPORT_BATCH) {
+        await Promise.all(missing.slice(start, start + IMPORT_BATCH).map((record) => catalogStore.put(record)));
+      }
+      return sendJson(response, 200, { added: missing.length, inDatabase: (await savedProducts(true)).length });
     }
     // A new product gets the next free id; an existing one is replaced by what the store sent.
     const productMatch = pathname.match(/^\/api\/admin\/products(?:\/(\d+))?$/);
@@ -578,7 +601,7 @@ createServer((request, response) => {
   if (pathname === "/api/invoice4u/callback") return handleInvoice4uCallback(request, response, url);
   if (pathname === "/api/upay/ipn") return handlePaymentReport(request, response, url);
   if (request.method !== "GET" && request.method !== "HEAD") return sendJson(response, 405, { error: "Method not allowed" });
-  return serveLiveCatalog(pathname, response).catch((error) => (console.error(error), false)).then((served) => served || servePage(request, response, url));
+  return serveLiveCatalog(pathname, request, response).catch((error) => (console.error(error), false)).then((served) => served || servePage(request, response, url));
 }).listen(PORT, () => console.log(`Betak site listening on port ${PORT}; AI designer uses ${MODEL} on Vertex AI (${LOCATION})`));
 
 // Everything else: redirects, the app's own pages and the built files.

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent 
 import type { CategoryId, ProductType } from "../data/catalog";
 import { money } from "../lib/format";
 import type { Lang } from "../i18n/text";
-import { draftProduct, listProducts, saveProduct, uploadPhoto, type AdminCatalog, type AdminProduct, type ProductDraft } from "../lib/products";
+import { draftProduct, importProducts, listProducts, saveProduct, uploadPhoto, type AdminCatalog, type AdminProduct, type ProductDraft } from "../lib/products";
 import { canListen, listen } from "../lib/voice";
 import { useShop } from "../state/ShopContext";
 
@@ -209,6 +209,15 @@ export function AdminProducts({ token }: { token: string }) {
     setNotice(p.saved(saved.name[lang]));
   };
 
+  // Copies the products that are still only in the site's built-in copy into the database.
+  const importAll = async () => {
+    setNotice(p.importing);
+    const result = await importProducts(token);
+    if (!result) return setNotice(p.importFailed);
+    setCatalog((current) => current && { ...current, inDatabase: result.inDatabase });
+    setNotice(p.imported(result.added));
+  };
+
   if (failed) return <p className="muted">{p.loadFailed}</p>;
   if (!catalog) return <p className="muted">{p.loading}</p>;
   if (editing) return <ProductForm token={token} catalog={catalog} start={editing} onSaved={onSaved} onClose={() => setEditing(null)} />;
@@ -227,6 +236,10 @@ export function AdminProducts({ token }: { token: string }) {
       </div>
       <p role="status" className="admin-products-notice">{notice}</p>
       <p className="muted">{p.count(shown.length)} · {p.liveNote}</p>
+      <p className="admin-products-database">
+        {p.inDatabase(Math.min(catalog.inDatabase, catalog.products.length), catalog.products.length)}
+        {catalog.inDatabase < catalog.products.length && <button className="btn ghost small" onClick={importAll}>{p.importAll}</button>}
+      </p>
       <ul className="admin-products-list">
         {shown.map((product) => (
           <li key={product.id} className={product.hidden ? "is-hidden" : undefined}>

@@ -1424,3 +1424,4 @@ body:has(.find) .agent-dock { display: none; }
 .dictate { display: inline-flex; align-items: center; gap: 6px; height: 32px; min-width: 32px; padding: 0 7px; border: 1px solid var(--muted); border-radius: 999px; background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
 .dictate svg { width: 18px; height: 18px; fill: currentColor; }
 .dictate.on { background: #c0392b; border-color: #c0392b; color: #fff; animation: mic-on 1.2s infinite; box-shadow: 0 0 0 0 rgba(214, 69, 65, .7); }
+.admin-products-database { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 6px 0; font-size: 14px; }

@@ -31,6 +31,8 @@ export interface AdminCatalog {
   products: AdminProduct[];
   categories: { id: CategoryId; he: string; en: string }[];
   types: Record<ProductType, [he: string, en: string]>;
+  // How many products are stored in the database; the rest still come from the site's built-in copy.
+  inDatabase: number;
 }
 
 // What the admin page sends for a product; a new product has no id yet.
@@ -81,4 +83,10 @@ export type ProductSuggestion = Pick<ProductRecord, "he" | "en" | "description" 
 export async function draftProduct(token: string, notes: string, photos: string[]): Promise<ProductSuggestion | null> {
   const { data } = await adminFetch("/api/admin/products/draft", token, { method: "POST", body: JSON.stringify({ notes, photos }) }).catch(() => ({ data: null }));
   return data?.draft ?? null;
+}
+
+// Copies every product that is still only in the site's built-in copy into the database.
+export async function importProducts(token: string): Promise<{ added: number; inDatabase: number } | null> {
+  const { data } = await adminFetch("/api/admin/products/import", token, { method: "POST", body: "{}" }).catch(() => ({ data: null }));
+  return data;
 }
