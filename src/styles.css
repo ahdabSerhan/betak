@@ -1414,3 +1414,13 @@ body:has(.find) .agent-dock { display: none; }
 .product-photo-add input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .product-photo-add:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
 @media (max-width: 640px) { .admin-products-list li { grid-template-columns: 56px minmax(0, 1fr) auto; } .admin-products-list .price { grid-column: 2; justify-items: start; } }
+/* The AI helper at the top of the product form, and the microphone beside each long text box. */
+.product-ai { display: grid; gap: 8px; padding: 14px; border: 1.5px solid transparent; border-radius: 12px; background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(90deg, #4285f4, #9b72cb, #d96570) border-box; }
+.product-ai-head, .product-ai-foot, .with-dictate { display: flex; align-items: center; gap: 10px; }
+.product-ai-head, .with-dictate { justify-content: space-between; }
+.product-ai-foot { flex-wrap: wrap; }
+.product-ai p { margin: 0; min-height: 1.5em; font-weight: 600; color: var(--accent-ink); }
+.product-ai textarea { width: 100%; }
+.dictate { display: inline-flex; align-items: center; gap: 6px; height: 32px; min-width: 32px; padding: 0 7px; border: 1px solid var(--muted); border-radius: 999px; background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
+.dictate svg { width: 18px; height: 18px; fill: currentColor; }
+.dictate.on { background: #c0392b; border-color: #c0392b; color: #fff; animation: mic-on 1.2s infinite; box-shadow: 0 0 0 0 rgba(214, 69, 65, .7); }

@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import type { CategoryId, ProductType } from "../data/catalog";
 import { money } from "../lib/format";
-import { listProducts, saveProduct, uploadPhoto, type AdminCatalog, type AdminProduct, type ProductDraft } from "../lib/products";
+import type { Lang } from "../i18n/text";
+import { draftProduct, listProducts, saveProduct, uploadPhoto, type AdminCatalog, type AdminProduct, type ProductDraft } from "../lib/products";
+import { canListen, listen } from "../lib/voice";
 import { useShop } from "../state/ShopContext";
 
 // The most photos one product holds: the main photo and ten more, as Google's feed accepts.
@@ -15,6 +17,30 @@ const EMPTY: ProductDraft = {
 // Text boxes hold one paragraph or one spec per line.
 const toLines = (text: string) => text.split("\n").map((line) => line.trim()).filter(Boolean);
 
+// A microphone beside a text box: the store says the text and it is added to what is already written.
+function Dictate({ lang, label, onText }: { lang: Lang; label: string; onText: (text: string) => void }) {
+  const { t } = useShop();
+  const [listening, setListening] = useState(false);
+  const stop = useRef<() => void>(() => undefined);
+
+  // The microphone is let go when the form closes.
+  useEffect(() => () => stop.current(), []);
+  if (!canListen()) return null;
+
+  const toggle = () => {
+    if (listening) return stop.current();
+    setListening(true);
+    stop.current = listen(lang, (text, final) => final && onText(text), () => setListening(false));
+  };
+
+  return (
+    <button type="button" className={listening ? "dictate on" : "dictate"} onClick={toggle} aria-pressed={listening} aria-label={`${listening ? t.agentMicStop : t.admin.products.dictate}: ${label}`} title={listening ? t.agentMicStop : t.admin.products.dictate}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1a7 7 0 0 0 6-6.9h-2Z" /></svg>
+      {listening && <span>{t.agentListening}</span>}
+    </button>
+  );
+}
+
 // The form for one product: its names, prices, texts and photos.
 function ProductForm({ token, catalog, start, onSaved, onClose }: { token: string; catalog: AdminCatalog; start: ProductDraft; onSaved: (product: AdminProduct) => void; onClose: () => void }) {
   const { t, lang } = useShop();
@@ -24,6 +50,9 @@ function ProductForm({ token, catalog, start, onSaved, onClose }: { token: strin
   const [texts, setTexts] = useState({ descriptionHe: start.description.he.join("\n"), descriptionEn: start.description.en.join("\n"), specsHe: start.specs.he.join("\n"), specsEn: start.specs.en.join("\n") });
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  // What the store tells the AI about the product, typed or spoken.
+  const [notes, setNotes] = useState("");
+  const [aiMessage, setAiMessage] = useState("");
 
   const set = <Key extends keyof ProductDraft>(key: Key, value: ProductDraft[Key]) => setDraft((current) => ({ ...current, [key]: value }));
   const text = (key: keyof typeof texts) => ({ value: texts[key], onChange: (event: ChangeEvent<HTMLTextAreaElement>) => setTexts({ ...texts, [key]: event.target.value }) });
@@ -38,6 +67,27 @@ function ProductForm({ token, catalog, start, onSaved, onClose }: { token: strin
     setDraft((current) => ({ ...current, photos: [...current.photos, ...paths] }));
     setBusy(false);
     setMessage(paths.length < files.length ? p.uploadFailed : "");
+  };
+
+  // Adds dictated text to a text box, on a new line when the box already has text.
+  const say = (key: keyof typeof texts) => (spoken: string) => setTexts((current) => ({ ...current, [key]: [current[key].trim(), spoken].filter(Boolean).join("\n") }));
+
+  // The AI writes a first draft from the notes and photos. Prices and photos are never touched,
+  // and a field the AI left empty keeps what the store already wrote.
+  const fillWithAi = async () => {
+    setBusy(true);
+    setAiMessage(p.aiWorking);
+    const suggestion = await draftProduct(token, notes, draft.photos);
+    setBusy(false);
+    if (!suggestion) return setAiMessage(p.aiFailed);
+    setDraft((current) => ({ ...current, category: suggestion.category || current.category, type: suggestion.type || current.type, he: suggestion.he || current.he, en: suggestion.en || current.en }));
+    setTexts((current) => ({
+      descriptionHe: suggestion.description.he.join("\n") || current.descriptionHe,
+      descriptionEn: suggestion.description.en.join("\n") || current.descriptionEn,
+      specsHe: suggestion.specs.he.join("\n") || current.specsHe,
+      specsEn: suggestion.specs.en.join("\n") || current.specsEn,
+    }));
+    setAiMessage(p.aiDone);
   };
 
   const removePhoto = (path: string) => set("photos", draft.photos.filter((photo) => photo !== path));
@@ -64,6 +114,20 @@ function ProductForm({ token, catalog, start, onSaved, onClose }: { token: strin
         <h2>{draft.id ? p.edit : p.add}</h2>
         <button type="button" className="btn ghost small" onClick={onClose}>{p.back}</button>
       </header>
+
+      <section className="product-ai" aria-label={p.aiTitle}>
+        <div className="product-ai-head">
+          <b><span aria-hidden="true">✦</span> {p.aiTitle}</b>
+          <Dictate lang={lang} label={p.aiNotes} onText={(spoken) => setNotes((current) => [current.trim(), spoken].filter(Boolean).join(" "))} />
+        </div>
+        <label className="sr-only" htmlFor="product-notes">{p.aiNotes}</label>
+        <textarea id="product-notes" rows={3} value={notes} onChange={(event) => setNotes(event.target.value)} placeholder={p.aiPlaceholder} />
+        <div className="product-ai-foot">
+          <button type="button" className="btn" onClick={fillWithAi} disabled={busy || (!notes.trim() && draft.photos.length === 0)}>{p.aiFill}</button>
+          <small className="muted">{p.aiNote}</small>
+        </div>
+        <p role="status">{aiMessage}</p>
+      </section>
 
       <div className="product-form-grid">
         <label>{p.category}
@@ -103,10 +167,10 @@ function ProductForm({ token, catalog, start, onSaved, onClose }: { token: strin
       </fieldset>
 
       <div className="product-form-grid">
-        <label>{p.descriptionHe}<textarea rows={4} {...text("descriptionHe")} /></label>
-        <label>{p.descriptionEn}<textarea rows={4} dir="ltr" {...text("descriptionEn")} /></label>
-        <label>{p.specsHe}<textarea rows={5} {...text("specsHe")} /><small className="muted">{p.linesNote}</small></label>
-        <label>{p.specsEn}<textarea rows={5} dir="ltr" {...text("specsEn")} /></label>
+        <label><span className="with-dictate">{p.descriptionHe}<Dictate lang="he" label={p.descriptionHe} onText={say("descriptionHe")} /></span><textarea rows={4} {...text("descriptionHe")} /></label>
+        <label><span className="with-dictate">{p.descriptionEn}<Dictate lang="en" label={p.descriptionEn} onText={say("descriptionEn")} /></span><textarea rows={4} dir="ltr" {...text("descriptionEn")} /></label>
+        <label><span className="with-dictate">{p.specsHe}<Dictate lang="he" label={p.specsHe} onText={say("specsHe")} /></span><textarea rows={5} {...text("specsHe")} /><small className="muted">{p.linesNote}</small></label>
+        <label><span className="with-dictate">{p.specsEn}<Dictate lang="en" label={p.specsEn} onText={say("specsEn")} /></span><textarea rows={5} dir="ltr" {...text("specsEn")} /></label>
       </div>
 
       <footer>

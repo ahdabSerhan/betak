@@ -14,6 +14,7 @@ import { alertsEnabled, messageAlert, sendAlert } from "./mail.mjs";
 import { orderMails, orderSheet } from "./order-sheet.mjs";
 import { cleanPhoto, cleanProduct, createCatalogStore, MAX_PHOTO_BYTES, nextProductId } from "./catalog.mjs";
 import * as invoice4u from "./invoice4u.mjs";
+import { cleanDraft, cleanNotes, MAX_DRAFT_PHOTOS, writerPrompt } from "./product-writer.mjs";
 import { shoppingFeed } from "./shopping-feed.mjs";
 import * as upay from "./upay.mjs";
 
@@ -187,6 +188,14 @@ function productPage(product) {
     product.specs.he.length ? `<ul>${product.specs.he.map((spec) => `<li>${escapeHtml(spec)}</li>`).join("")}</ul>` : "",
   ].join("");
   return PAGE_TEMPLATE.replace(/<title>[^<]*<\/title>/, head).replace('<div id="root"></div>', `<div id="root"><main>${body}</main></div>`);
+}
+
+// A product photo as base64: an uploaded one from the database, a built-in one from the site's files.
+async function photoData(path) {
+  const uploaded = String(path).match(/^\/img\/u\/([a-f0-9]{24})\.webp$/);
+  if (uploaded) return catalogStore.photo(uploaded[1]);
+  const file = /^\/img\/(p\d+|g\/\d+)\.webp$/.test(String(path)) ? join(SITE_ROOT, path) : "";
+  return file && existsSync(file) ? readFileSync(file).toString("base64") : null;
 }
 
 const sendText = (response, type, text, cache = "public, max-age=300") => {
@@ -434,6 +443,15 @@ async function handleAdmin(request, response, pathname) {
       await savedProducts(true);
       return sendJson(response, 200, { product: (await liveCatalog()).find((item) => item.id === id) });
     }
+    // A first draft of a product, written by the AI from the store's notes and photos.
+    if (pathname === "/api/admin/products/draft" && request.method === "POST") {
+      const input = await readJson(request);
+      const notes = cleanNotes(input.notes);
+      const images = (await Promise.all((Array.isArray(input.photos) ? input.photos : []).slice(0, MAX_DRAFT_PHOTOS).map(photoData))).filter(Boolean);
+      if (!notes && images.length === 0) return sendJson(response, 400, { error: "empty" });
+      const text = await askGemini({ system: writerPrompt(BUILT_IN), messages: [{ role: "user", content: notes || "(no notes; describe only what the photos show)" }], images });
+      return sendJson(response, 200, { draft: cleanDraft(text, BUILT_IN) });
+    }
     if (pathname === "/api/admin/photos" && request.method === "POST") {
       const data = cleanPhoto(JSON.parse(await readBody(request, MAX_PHOTO_BYTES * 2)));
       if (!data) return sendJson(response, 400, { error: "photo" });
@@ -458,7 +476,8 @@ async function handleAdmin(request, response, pathname) {
   }
 }
 
-async function askGemini({ system, messages }) {
+// `images` are WebP photos (base64) that go with the last message.
+async function askGemini({ system, messages, images = [] }) {
   const project = await projectId();
   const host = LOCATION === "global" ? "aiplatform.googleapis.com" : `${LOCATION}-aiplatform.googleapis.com`;
   const url = `https://${host}/v1/projects/${project}/locations/${LOCATION}/publishers/google/models/${MODEL}:generateContent`;
@@ -469,7 +488,10 @@ async function askGemini({ system, messages }) {
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: system }] },
       // Gemini calls the assistant's turns "model".
-      contents: messages.map(({ role, content }) => ({ role: role === "assistant" ? "model" : "user", parts: [{ text: content }] })),
+      contents: messages.map(({ role, content }, index) => ({
+        role: role === "assistant" ? "model" : "user",
+        parts: [{ text: content }, ...(index === messages.length - 1 ? images.map((data) => ({ inlineData: { mimeType: "image/webp", data } })) : [])],
+      })),
       generationConfig: { responseMimeType: "application/json", maxOutputTokens: 4096 },
     }),
   });

@@ -6,6 +6,7 @@ Vite + React 19 + TypeScript, plain CSS, three.js. Hebrew (RTL) and English.
 ## Commands
 - `npm install` then `npm run dev`: local development (the AI agent falls back to simple rules, there is no server).
 - `npm run build`: builds the app, pre-builds one HTML page per route (SEO), sitemap.xml, robots.txt and routes.json into `dist/`.
+- Product writer: on the product form, "מילוי אוטומטי" asks the site's AI (`server/product-writer.mjs`, Gemini) for a draft from the store's notes and photos; it never invents facts or prices, and the store saves it. Text boxes there also take dictation (`src/lib/voice.ts`).
 - Products admin: `/admin/products` (`src/pages/AdminProducts.tsx`) adds, edits and hides products and uploads photos. The changes live in Firestore (`server/catalog.mjs`: collections `products` and `photos`) and are put over the built-in catalog: in the browser before the pages load (`src/lib/products.ts`, `applyCatalog`), and on the server for order prices, `/sitemap.xml`, the pages of changed products and the Google feed.
 - Google Shopping: `/google-shopping.xml` is written by the server on each request (`server/shopping-feed.mjs`) from the live catalog, for Google Merchant Center.
 - `npm run check:a11y`: after a build, runs axe on every page in Hebrew and English; fails on any violation.

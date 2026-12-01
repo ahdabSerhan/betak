@@ -73,3 +73,12 @@ export async function uploadPhoto(token: string, file: File): Promise<string | n
     return null;
   }
 }
+
+// What the AI suggests for a product; empty fields are ones it could not tell.
+export type ProductSuggestion = Pick<ProductRecord, "he" | "en" | "description" | "specs"> & { category: CategoryId | ""; type: ProductType | "" };
+
+// Asks the site's AI for a first draft of a product from the store's notes and photos.
+export async function draftProduct(token: string, notes: string, photos: string[]): Promise<ProductSuggestion | null> {
+  const { data } = await adminFetch("/api/admin/products/draft", token, { method: "POST", body: JSON.stringify({ notes, photos }) }).catch(() => ({ data: null }));
+  return data?.draft ?? null;
+}
