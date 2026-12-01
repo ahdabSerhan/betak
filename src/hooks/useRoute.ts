@@ -52,6 +52,8 @@ export function useRoute() {
       if (!link || link.target || link.hasAttribute("download")) return;
       const target = link.getAttribute("href")!;
       if (USES_PATHS ? link.origin !== window.location.origin || !target.startsWith("/") : !target.startsWith("#")) return;
+      // The admin's pages share one route and differ only by address, so their links load normally.
+      if (USES_PATHS && link.pathname.startsWith("/admin")) return;
       event.preventDefault();
       navigate(USES_PATHS ? routeOf(link.pathname) : target.slice(1) || "home");
     };
