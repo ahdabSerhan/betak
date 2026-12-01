@@ -140,11 +140,27 @@ export const fromFields = (fields) => Object.fromEntries(Object.entries(fields).
 
 // --- Stores ---------------------------------------------------------------------------------------
 
+// Where the store's data lives. FIRESTORE_DATABASE picks the database in the project ("(default)" when unset);
+// FIRESTORE_PREFIX puts every collection under one document, e.g. "businesses/betak", so several businesses
+// can share a database. Standalone Betak uses its own database "betak" with no prefix; inside CommerceOS it
+// uses the platform's database with its business path.
+const DATABASE = process.env.FIRESTORE_DATABASE || "(default)";
+const PREFIX = (process.env.FIRESTORE_PREFIX ?? "").replace(/^\/+|\/+$/g, "");
+// Transactions belong to the database itself, never to a path inside it.
+const DATABASE_ACTIONS = [":beginTransaction", ":commit", ":rollback"];
+
+if (PREFIX && PREFIX.split("/").length % 2 !== 0) throw new Error(`FIRESTORE_PREFIX must name a document (collection/document), got "${PREFIX}"`);
+
+export const firestoreLocation = () => ({ database: DATABASE, prefix: PREFIX });
+
 // A small Firestore REST client; getToken and getProject come from the server (metadata server on Cloud Run).
-export function firestore({ getToken, getProject }) {
+// Paths are relative to the store's place: "/orders/5001", or ":runQuery" for a query over its collections.
+export function firestore({ getToken, getProject }, { database = DATABASE, prefix = PREFIX } = {}) {
+  const documents = async () => `projects/${await getProject()}/databases/${database}/documents`;
   async function call(path, { method = "GET", body } = {}) {
-    const root = `projects/${await getProject()}/databases/(default)/documents`;
-    const response = await fetch(`https://firestore.googleapis.com/v1/${root}${path}`, {
+    const root = await documents();
+    const base = DATABASE_ACTIONS.some((action) => path.startsWith(action)) || !prefix ? root : `${root}/${prefix}`;
+    const response = await fetch(`https://firestore.googleapis.com/v1/${base}${path}`, {
       method,
       headers: { "content-type": "application/json", authorization: `Bearer ${await getToken()}` },
       body: body && JSON.stringify(body),
@@ -153,7 +169,8 @@ export function firestore({ getToken, getProject }) {
     if (!response.ok) throw Object.assign(new Error(`Firestore answered ${response.status}: ${await response.text()}`), { status: response.status });
     return response.json();
   }
-  const docName = async (path) => `projects/${await getProject()}/databases/(default)/documents/${path}`;
+  // The full name of a document, as transactions need it.
+  const docName = async (path) => `${await documents()}/${prefix ? `${prefix}/` : ""}${path}`;
   return { call, docName };
 }
 

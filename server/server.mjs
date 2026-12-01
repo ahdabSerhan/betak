@@ -8,7 +8,7 @@ import { gzipSync } from "node:zlib";
 import { extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { adminConfig, checkAdmin, passwordSignIn } from "./admin-auth.mjs";
-import { cleanEdit, cleanImport, cleanOrder, createOrderStore, linePrice } from "./orders.mjs";
+import { cleanEdit, cleanImport, cleanOrder, createOrderStore, linePrice, firestoreLocation } from "./orders.mjs";
 import { cleanMessage, createMessageStore } from "./messages.mjs";
 import { cleanCheckout, createCheckoutStore, validCheckoutId } from "./checkouts.mjs";
 import { alertsEnabled, messageAlert, sendAlert } from "./mail.mjs";
@@ -602,7 +602,10 @@ createServer((request, response) => {
   if (pathname === "/api/upay/ipn") return handlePaymentReport(request, response, url);
   if (request.method !== "GET" && request.method !== "HEAD") return sendJson(response, 405, { error: "Method not allowed" });
   return serveLiveCatalog(pathname, request, response).catch((error) => (console.error(error), false)).then((served) => served || servePage(request, response, url));
-}).listen(PORT, () => console.log(`Betak site listening on port ${PORT}; AI designer uses ${MODEL} on Vertex AI (${LOCATION})`));
+}).listen(PORT, () => {
+  const { database, prefix } = firestoreLocation();
+  console.log(`Betak site listening on port ${PORT}; AI designer uses ${MODEL} on Vertex AI (${LOCATION}); data in Firestore database ${database}${prefix ? ` under ${prefix}` : ""}`);
+});
 
 // Everything else: redirects, the app's own pages and the built files.
 function servePage(request, response, url) {
