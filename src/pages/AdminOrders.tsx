@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { AdminProducts } from "./AdminProducts";
 import { productById } from "../data/catalog";
 import { STORE } from "../data/store";
 import { money } from "../lib/format";
@@ -376,7 +377,7 @@ function TrackingPanel({ status, items, onHandled, onRefresh }: { status: string
 
 // The store's private pages: /admin/orders (orders and messages) and /admin/checkouts (order tracking).
 // Only the Google accounts in ADMIN_EMAILS see anything; the sign-in is shared by both pages.
-type AdminPage = "dashboard" | "orders" | "checkouts";
+type AdminPage = "dashboard" | "orders" | "checkouts" | "products";
 
 // Sign-in with the store's username and password, for when Google sign-in is not used.
 function PasswordForm({ onSignIn }: { onSignIn: (token: string) => void }) {
@@ -543,12 +544,13 @@ export function AdminOrders({ page = "orders" }: { page?: AdminPage }) {
   return (
     <section className="wrap admin-orders">
       <header className="admin-head">
-        <h1>{page === "checkouts" ? a.trackTitle : page === "dashboard" ? a.dashTitle : a.title}</h1>
+        <h1>{page === "products" ? a.products.title : page === "checkouts" ? a.trackTitle : page === "dashboard" ? a.dashTitle : a.title}</h1>
         {token && (
           <div className="admin-head-actions">
             <a className="btn ghost small" href="/admin" aria-current={page === "dashboard" ? "page" : undefined}>{a.dashTitle}</a>
             <a className="btn ghost small" href="/admin/orders" aria-current={page === "orders" ? "page" : undefined}>{a.title}</a>
             <a className="btn ghost small" href="/admin/checkouts" aria-current={page === "checkouts" ? "page" : undefined}>{a.trackTitle}</a>
+            <a className="btn ghost small" href="/admin/products" aria-current={page === "products" ? "page" : undefined}>{a.products.title}</a>
             <button className="btn ghost small" onClick={signOut}>{a.signOut}</button>
           </div>
         )}
@@ -564,6 +566,8 @@ export function AdminOrders({ page = "orders" }: { page?: AdminPage }) {
       )}
 
       {token && page === "dashboard" && (status === "ok" ? <AdminDashboard orders={orders} messages={messages} started={tracked.map((item) => ({ time: item.time, done: DONE_STAGES.includes(item.stage), handled: item.handled }))} /> : <p className="muted">{status === "loading" ? a.messagesLoading : status === "not-allowed" ? a.notAllowed : a.error}</p>)}
+
+      {token && page === "products" && <AdminProducts token={token} />}
 
       {token && page === "checkouts" && <TrackingPanel status={trackedStatus} items={tracked} onHandled={onHandled} onRefresh={() => { load(); loadCheckouts(); }} />}
 

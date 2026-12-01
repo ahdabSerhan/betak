@@ -12,7 +12,9 @@ import { cleanMessage, createMessageStore } from "./messages.mjs";
 import { cleanCheckout, createCheckoutStore, validCheckoutId } from "./checkouts.mjs";
 import { alertsEnabled, messageAlert, sendAlert } from "./mail.mjs";
 import { orderMails, orderSheet } from "./order-sheet.mjs";
+import { cleanPhoto, cleanProduct, createCatalogStore, MAX_PHOTO_BYTES, nextProductId } from "./catalog.mjs";
 import * as invoice4u from "./invoice4u.mjs";
+import { shoppingFeed } from "./shopping-feed.mjs";
 import * as upay from "./upay.mjs";
 
 const PORT = Number(process.env.PORT ?? 8080);
@@ -47,11 +49,11 @@ function sendJson(response, status, payload) {
   response.end(JSON.stringify(payload));
 }
 
-async function readBody(request) {
+async function readBody(request, limit = MAX_BODY_BYTES) {
   let body = "";
   for await (const chunk of request) {
     body += chunk;
-    if (body.length > MAX_BODY_BYTES) throw new Error("Request too large");
+    if (body.length > limit) throw new Error("Request too large");
   }
   return body;
 }
@@ -78,6 +80,7 @@ const projectId = async () => (cachedProject ||= await metadata("project/project
 const orders = createOrderStore({ getToken: accessToken, getProject: projectId });
 const messages = createMessageStore({ getToken: accessToken, getProject: projectId });
 const checkouts = createCheckoutStore({ getToken: accessToken, getProject: projectId });
+const catalogStore = createCatalogStore({ getToken: accessToken, getProject: projectId });
 
 // A check that says when one visitor sent more than perHour forms in the last hour; more is a script filling the form.
 function hourlyLimit(perHour) {
@@ -101,7 +104,136 @@ const tooManyDrafts = hourlyLimit(120);
 const PRICES = existsSync(join(SITE_ROOT, "prices.json")) ? JSON.parse(readFileSync(join(SITE_ROOT, "prices.json"), "utf8")) : {};
 // What each chosen size adds, by product id and measure, e.g. { "1686": { "width": { "310": 100 } } }.
 const SIZE_PRICES = existsSync(join(SITE_ROOT, "size-prices.json")) ? JSON.parse(readFileSync(join(SITE_ROOT, "size-prices.json"), "utf8")) : {};
-const priceOf = (productId, size) => linePrice(PRICES[productId], SIZE_PRICES[productId], size);
+
+// --- The live catalog: the built-in products with the store's own changes over them ----------------
+
+const BUILT_IN = existsSync(join(SITE_ROOT, "catalog.json")) ? JSON.parse(readFileSync(join(SITE_ROOT, "catalog.json"), "utf8")) : { categories: [], types: {}, products: [] };
+const PAGE_TEMPLATE = existsSync(join(SITE_ROOT, "template.html")) ? readFileSync(join(SITE_ROOT, "template.html"), "utf8") : "";
+// The address the store's pages are published at, for links in the Google feed and in page headers.
+const PUBLIC_URL = (process.env.SITE_URL ?? "https://betak.co.il").replace(/\/$/, "");
+// How long the store's changes are remembered before the database is read again.
+const CATALOG_FRESH_MS = 30_000;
+const KNOWN = { categories: BUILT_IN.categories.map((category) => category.id), types: Object.keys(BUILT_IN.types) };
+
+let saved = { products: [], readAt: 0 };
+
+// The products the store saved on the admin page. A failed read keeps the last good answer.
+async function savedProducts(fresh = false) {
+  if (!fresh && Date.now() - saved.readAt < CATALOG_FRESH_MS) return saved.products;
+  try {
+    saved = { products: await catalogStore.list(), readAt: Date.now() };
+  } catch (error) {
+    console.error("Catalog not read:", error.message);
+    saved.readAt = Date.now();
+  }
+  return saved.products;
+}
+
+const slugify = (text) => text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+// A product with everything the server's pages and feed need: its full names, price and address.
+function described(record) {
+  const [typeHe, typeEn] = BUILT_IN.types[record.type];
+  const name = { he: record.he ? `${typeHe} דגם ${record.he}` : typeHe, en: record.en ? `${record.en} ${typeEn}` : typeEn };
+  return {
+    ...record, name, typeName: typeHe,
+    price: record.salePrice || record.listPrice,
+    categoryName: BUILT_IN.categories.find((category) => category.id === record.category).he,
+    path: `/product/${record.id}-${slugify(name.en)}`,
+  };
+}
+
+// Every product the site sells right now, hidden ones included (marked hidden).
+async function liveCatalog(fresh = false) {
+  const changed = new Map((await savedProducts(fresh)).map((record) => [record.id, record]));
+  const builtIn = BUILT_IN.products.map((record) => changed.get(record.id) ?? record);
+  const added = [...changed.values()].filter((record) => !BUILT_IN.products.some((item) => item.id === record.id));
+  return [...builtIn, ...added].map(described);
+}
+
+// The price of a product right now: the store's own price when it changed one, and none for a hidden product.
+function currentPrice(productId) {
+  const record = saved.products.find((item) => item.id === Number(productId));
+  if (record) return record.hidden ? undefined : record.salePrice || record.listPrice;
+  return PRICES[productId];
+}
+const priceOf = (productId, size) => linePrice(currentPrice(productId), SIZE_PRICES[productId], size);
+
+const escapeHtml = (text) => String(text).replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[char]);
+
+// The page of a product the store changed or added, written from the live catalog so search engines
+// read its current name, price and text. The app then starts on top of it as on every page.
+function productPage(product) {
+  const url = `${PUBLIC_URL}${product.path}`;
+  const summary = product.description.he[0] ?? `${product.name.he} מבית רהיטי ביתאק.`;
+  const data = {
+    "@context": "https://schema.org", "@type": "Product", name: product.name.he, description: summary,
+    image: product.photos.map((photo) => `${PUBLIC_URL}${photo}`), sku: product.sku || String(product.id),
+    brand: { "@type": "Brand", name: "רהיטי ביתאק" },
+    offers: { "@type": "Offer", url, priceCurrency: "ILS", price: product.price, availability: "https://schema.org/InStock" },
+  };
+  const head = [
+    `<title>${escapeHtml(product.name.he)} | רהיטי ביתאק</title>`,
+    `<meta name="description" content="${escapeHtml(summary)}" />`,
+    `<link rel="canonical" href="${url}" />`,
+    `<meta property="og:title" content="${escapeHtml(product.name.he)}" />`,
+    `<meta property="og:image" content="${PUBLIC_URL}${product.photos[0]}" />`,
+    `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>`,
+  ].join("\n    ");
+  const body = [
+    `<h1>${escapeHtml(product.name.he)}</h1>`,
+    `<p>מחיר: ${product.price.toLocaleString("en-US")} ₪</p>`,
+    ...product.description.he.map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`),
+    product.specs.he.length ? `<ul>${product.specs.he.map((spec) => `<li>${escapeHtml(spec)}</li>`).join("")}</ul>` : "",
+  ].join("");
+  return PAGE_TEMPLATE.replace(/<title>[^<]*<\/title>/, head).replace('<div id="root"></div>', `<div id="root"><main>${body}</main></div>`);
+}
+
+const sendText = (response, type, text, cache = "public, max-age=300") => {
+  response.writeHead(200, { "content-type": type, "cache-control": cache });
+  response.end(text);
+};
+
+// The parts of the site that follow the live catalog: the store's changes, uploaded photos, the Google
+// feed, the sitemap and the pages of changed products. Returns false when the address is none of them.
+async function serveLiveCatalog(pathname, response) {
+  if (pathname === "/api/catalog") {
+    sendJson(response, 200, { products: await savedProducts() });
+    return true;
+  }
+  const photo = pathname.match(/^\/img\/u\/([a-f0-9]{24})\.webp$/);
+  if (photo) {
+    const data = await catalogStore.photo(photo[1]);
+    if (!data) return false;
+    // A photo never changes once uploaded, so browsers may keep it for a year.
+    response.writeHead(200, { "content-type": "image/webp", "cache-control": "public, max-age=31536000, immutable" });
+    response.end(Buffer.from(data, "base64"));
+    return true;
+  }
+  if (pathname === "/google-shopping.xml") {
+    const products = (await liveCatalog()).filter((product) => !product.hidden);
+    sendText(response, CONTENT_TYPES[".xml"], shoppingFeed(products, BUILT_IN.categories.map((category) => category.he), PUBLIC_URL));
+    return true;
+  }
+  const changed = await savedProducts();
+  if (changed.length === 0) return false;
+  if (pathname === "/sitemap.xml") {
+    // The built sitemap, without hidden products and with the products the store added.
+    const hidden = changed.filter((record) => record.hidden).map((record) => `/product/${record.id}-`);
+    const built = readFileSync(join(SITE_ROOT, "sitemap.xml"), "utf8").split("\n").filter((line) => !hidden.some((start) => line.includes(start)));
+    const added = (await liveCatalog()).filter((product) => !product.hidden && !PRICES[product.id]).map((product) => `  <url><loc>${PUBLIC_URL}${product.path}</loc></url>`);
+    sendText(response, CONTENT_TYPES[".xml"], built.join("\n").replace("</urlset>", `${added.join("\n")}\n</urlset>`));
+    return true;
+  }
+  const page = pathname.match(/^\/product\/(\d+)/);
+  const record = page && changed.find((item) => item.id === Number(page[1]));
+  if (!record || !PAGE_TEMPLATE) return false;
+  const product = (await liveCatalog()).find((item) => item.id === record.id);
+  // A hidden product answers 404 for search engines; visitors get the site, which shows the home page.
+  response.writeHead(product.hidden ? 404 : 200, { "content-type": CONTENT_TYPES[".html"], "cache-control": "no-cache" });
+  response.end(product.hidden ? PAGE_TEMPLATE : productPage(product));
+  return true;
+}
 
 // Card payments go through Invoice4U when its key is set, and through UPay otherwise.
 const cashier = invoice4u.paymentsEnabled() ? invoice4u : upay;
@@ -140,6 +272,8 @@ async function handleNewOrder(request, response) {
   try {
     if (tooManyOrders(request)) return sendJson(response, 429, { error: "Too many orders" });
     const input = await readJson(request);
+    // The order is priced from the catalog as it is now, including prices the store just changed.
+    await savedProducts();
     const { order, error } = cleanOrder(input, priceOf);
     if (error) return sendJson(response, 400, { error });
     if (order.payWith === "card" && !cashier.paymentsEnabled()) return sendJson(response, 409, { error: "payments-off" });
@@ -284,6 +418,27 @@ async function handleAdmin(request, response, pathname) {
       }
       return sendJson(response, 200, { ok: true });
     }
+    // The catalog page: every product as it is now, and what the store may choose from.
+    if (pathname === "/api/admin/products" && request.method === "GET") {
+      return sendJson(response, 200, { products: await liveCatalog(true), categories: BUILT_IN.categories, types: BUILT_IN.types });
+    }
+    // A new product gets the next free id; an existing one is replaced by what the store sent.
+    const productMatch = pathname.match(/^\/api\/admin\/products(?:\/(\d+))?$/);
+    if (productMatch && (request.method === "POST" || request.method === "PUT")) {
+      const { product, error } = cleanProduct(await readJson(request), KNOWN);
+      if (error) return sendJson(response, 400, { error });
+      const all = await liveCatalog(true);
+      const id = request.method === "PUT" ? Number(productMatch[1]) : nextProductId(all.map((item) => item.id));
+      if (request.method === "PUT" && !all.some((item) => item.id === id)) return sendJson(response, 404, { error: "Not found" });
+      await catalogStore.put({ ...product, id });
+      await savedProducts(true);
+      return sendJson(response, 200, { product: (await liveCatalog()).find((item) => item.id === id) });
+    }
+    if (pathname === "/api/admin/photos" && request.method === "POST") {
+      const data = cleanPhoto(JSON.parse(await readBody(request, MAX_PHOTO_BYTES * 2)));
+      if (!data) return sendJson(response, 400, { error: "photo" });
+      return sendJson(response, 200, { path: `/img/u/${await catalogStore.addPhoto(data)}.webp` });
+    }
     if (pathname === "/api/admin/messages" && request.method === "GET") return sendJson(response, 200, { messages: await messages.list() });
     const messageMatch = pathname.match(/^\/api\/admin\/messages\/([A-Za-z0-9]+)$/);
     if (messageMatch && request.method === "PATCH") {
@@ -401,6 +556,12 @@ createServer((request, response) => {
   if (pathname === "/api/invoice4u/callback") return handleInvoice4uCallback(request, response, url);
   if (pathname === "/api/upay/ipn") return handlePaymentReport(request, response, url);
   if (request.method !== "GET" && request.method !== "HEAD") return sendJson(response, 405, { error: "Method not allowed" });
+  return serveLiveCatalog(pathname, response).catch((error) => (console.error(error), false)).then((served) => served || servePage(request, response, url));
+}).listen(PORT, () => console.log(`Betak site listening on port ${PORT}; AI designer uses ${MODEL} on Vertex AI (${LOCATION})`));
+
+// Everything else: redirects, the app's own pages and the built files.
+function servePage(request, response, url) {
+  const { pathname } = url;
   const host = request.headers.host ?? "";
   // One domain: www.betak.co.il sends visitors to betak.co.il.
   if (host.startsWith("www.")) return redirect(response, `https://${host.slice(4)}${request.url}`);
@@ -411,9 +572,9 @@ createServer((request, response) => {
   // One address per page: /sofas/ and /sofas are the same page, so the slash is dropped.
   if (pathname.length > 1 && pathname.endsWith("/")) return redirect(response, pathname.slice(0, -1) + url.search);
   // The admin pages and the after-payment page are the site's own app, never indexed and never cached.
-  if (pathname === "/admin" || pathname === "/admin/orders" || pathname === "/admin/checkouts" || pathname === "/paid") {
+  if (pathname === "/admin" || pathname === "/admin/orders" || pathname === "/admin/checkouts" || pathname === "/admin/products" || pathname === "/paid") {
     response.writeHead(200, { "content-type": CONTENT_TYPES[".html"], "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" });
     return createReadStream(join(SITE_ROOT, "index.html")).pipe(response);
   }
   serveFile(pathname, response);
-}).listen(PORT, () => console.log(`Betak site listening on port ${PORT}; AI designer uses ${MODEL} on Vertex AI (${LOCATION})`));
+}

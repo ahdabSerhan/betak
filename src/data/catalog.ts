@@ -3,7 +3,7 @@ import type { Lang } from "../i18n/text";
 import { asset } from "../lib/asset";
 
 export type CategoryId = "sofas" | "sofa-beds" | "sideboards" | "armchairs" | "dining" | "beds" | "mattresses" | "rugs";
-export type Localized = Record<Lang, string>;
+export type Localized<Value = string> = Record<Lang, Value>;
 
 export interface Category extends Localized {
   id: CategoryId;
@@ -55,8 +55,8 @@ const TYPES = {
 
 export type ProductType = keyof typeof TYPES;
 
-// The Hebrew name of a product type, such as "ספה פינתית", for the Google Shopping feed.
-export const typeNameHe = (type: ProductType) => TYPES[type][0];
+// Every product type with its Hebrew and English name, for the admin page and the server.
+export const TYPE_NAMES: Record<ProductType, [he: string, en: string]> = TYPES;
 
 type Row = [imageId: number, type: ProductType, he: string, en: string, listPrice: number, salePrice?: number, sku?: string, featured?: number];
 
@@ -152,6 +152,46 @@ function toProduct(category: CategoryId, [id, type, he, en, listPrice, salePrice
 export const PRODUCTS: Product[] = (Object.keys(ROWS) as CategoryId[]).flatMap((category) =>
   ROWS[category].map((row) => toProduct(category, row)),
 );
+
+// A product as the store saved it on the admin page: an edited built-in product or a new one.
+export interface ProductRecord {
+  id: number;
+  category: CategoryId;
+  type: ProductType;
+  he: string;
+  en: string;
+  listPrice: number;
+  salePrice: number;
+  sku: string;
+  featured: boolean;
+  hidden: boolean;
+  photos: string[];
+  description: Localized<string[]>;
+  specs: Localized<string[]>;
+}
+
+// Products the store hid; only the admin page lists them.
+export const HIDDEN: Product[] = [];
+
+export const productOf = (record: ProductRecord): Product => ({
+  ...toProduct(record.category, [record.id, record.type, record.he, record.en, record.listPrice, record.salePrice, record.sku, record.featured ? 1 : 0]),
+  image: asset(record.photos[0].replace(/^\//, "")),
+});
+
+// Puts the store's own changes over the built-in catalog. It runs once, before the pages load,
+// so everything that reads PRODUCTS sees the current catalog.
+export function applyCatalog(records: ProductRecord[]) {
+  for (const record of records) {
+    const product = productOf(record);
+    const place = PRODUCTS.findIndex((item) => item.id === record.id);
+    if (record.hidden) {
+      if (place >= 0) PRODUCTS.splice(place, 1);
+      HIDDEN.push(product);
+    } else if (place >= 0) PRODUCTS[place] = product;
+    // A new product goes first, so it leads its collection.
+    else PRODUCTS.unshift(product);
+  }
+}
 
 export const productById = (id: number) => PRODUCTS.find((product) => product.id === id);
 export const productsIn = (category: CategoryId) => PRODUCTS.filter((product) => product.category === category);

@@ -4,7 +4,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ACCESSIBILITY, CATEGORIES, PRIVACY, SHIPPING, TERMS, PRODUCTS, detailsOf, pathOf, productRoute, productsIn, sizeExtraTable } from "../seo-build/entry.js";
+import { ACCESSIBILITY, CATEGORIES, PRIVACY, SHIPPING, TERMS, PRODUCTS, TYPE_NAMES, detailsOf, pathOf, productRoute, productsIn, sizeExtraTable } from "../seo-build/entry.js";
 
 const SITE_URL = (process.env.SITE_URL ?? "https://betak.co.il").replace(/\/$/, "");
 const DIST = join(dirname(fileURLToPath(import.meta.url)), "../dist");
@@ -149,6 +149,26 @@ writeFileSync(join(DIST, "size-prices.json"), JSON.stringify(Object.fromEntries(
   const table = sizeExtraTable(product);
   return table ? [[product.id, table]] : [];
 }))));
+// The whole catalog for the server: it puts the store's own changes over it and writes the Google feed
+// and the pages of changed products from it.
+writeFileSync(join(DIST, "catalog.json"), JSON.stringify({
+  categories: CATEGORIES.map(({ id, he, en }) => ({ id, he, en })),
+  types: TYPE_NAMES,
+  products: PRODUCTS.map((product) => {
+    const he = detailsOf(product, "he");
+    const en = detailsOf(product, "en");
+    // The Hebrew name is the type and the model ("ספה פינתית דגם קאמילה"); the model alone is what the store edits.
+    const modelHe = product.name.he.split(" דגם ")[1] ?? "";
+    return {
+      id: product.id, category: product.category, type: product.type, he: modelHe, en: product.model,
+      listPrice: product.listPrice, salePrice: product.listPrice > product.price ? product.price : 0,
+      sku: product.sku, featured: product.featured, hidden: false,
+      photos: he.photos, description: { he: he.paragraphs, en: en.paragraphs }, specs: { he: he.specs, en: en.specs },
+    };
+  }),
+}));
+// The page without any content, for the pages the server writes itself.
+writeFileSync(join(DIST, "template.html"), template);
 writeFileSync(join(DIST, "routes.json"), JSON.stringify(Object.fromEntries(PRODUCTS.map((product) => [product.id, pathOf(productRoute(product))]))));
 
 console.log(`Pre-built ${pages.length} pages (${indexed.length} in the sitemap) for ${SITE_URL}`);

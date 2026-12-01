@@ -6,7 +6,8 @@ Vite + React 19 + TypeScript, plain CSS, three.js. Hebrew (RTL) and English.
 ## Commands
 - `npm install` then `npm run dev`: local development (the AI agent falls back to simple rules, there is no server).
 - `npm run build`: builds the app, pre-builds one HTML page per route (SEO), sitemap.xml, robots.txt and routes.json into `dist/`.
-- Google Shopping: the build also writes `dist/google-shopping.xml` (`scripts/shopping-feed.mjs`) from the catalog; it is served at `/google-shopping.xml` for Google Merchant Center.
+- Products admin: `/admin/products` (`src/pages/AdminProducts.tsx`) adds, edits and hides products and uploads photos. The changes live in Firestore (`server/catalog.mjs`: collections `products` and `photos`) and are put over the built-in catalog: in the browser before the pages load (`src/lib/products.ts`, `applyCatalog`), and on the server for order prices, `/sitemap.xml`, the pages of changed products and the Google feed.
+- Google Shopping: `/google-shopping.xml` is written by the server on each request (`server/shopping-feed.mjs`) from the live catalog, for Google Merchant Center.
 - `npm run check:a11y`: after a build, runs axe on every page in Hebrew and English; fails on any violation.
 - `PORT=8080 node server/server.mjs`: serves `dist/` like production, including 301 redirects and `/api/designer`.
 - Deploy: every push to `main` deploys to the live site automatically (Cloud Build trigger). Before pushing, run `npm run build` and `npm run check:a11y` and make sure they pass. GitHub Actions (`.github/workflows/checks.yml`) runs both on every pull request and push to main.

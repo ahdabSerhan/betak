@@ -1,6 +1,6 @@
 // Descriptions, specs and gallery photos collected from the product pages of betak.co.il.
 import type { Lang } from "../i18n/text";
-import type { Product } from "./catalog";
+import type { Product, ProductRecord } from "./catalog";
 import rawDetails from "./details.json";
 import rawGalleries from "./galleries.json";
 import rawPolicies from "./policies.json";
@@ -27,7 +27,16 @@ const GALLERIES: Record<string, number[] | undefined> = rawGalleries;
 // Extra product photos, copied from betak.co.il into public/img/g and named by their number there.
 const storePhoto = (imageId: number) => asset(`img/g/${imageId}.webp`);
 
+// What the store saved on the admin page for a product: its texts and photos replace the built-in ones.
+const SAVED = new Map<number, ProductRecord>();
+
+export function applyDetails(records: ProductRecord[]) {
+  for (const record of records) SAVED.set(record.id, record);
+}
+
 export function detailsOf(product: Product, lang: Lang = "he"): ProductDetails {
+  const saved = SAVED.get(product.id);
+  if (saved) return { paragraphs: saved.description[lang], specs: saved.specs[lang], photos: saved.photos.map((path) => asset(path.replace(/^\//, ""))) };
   const raw = DETAILS[product.id];
   const paragraphs = raw?.description[lang] ?? [];
   const specs = raw?.specs[lang] ?? [];
