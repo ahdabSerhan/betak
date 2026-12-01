@@ -1,16 +1,23 @@
 // Who may open the orders page: a Google account listed in ADMIN_EMAILS, signed in with Google on the page,
-// or the username and password kept on the service in ADMIN_USER and ADMIN_PASSWORD (never in the code).
+// or a username and password kept on the service (never in the code): ADMIN_USER and ADMIN_PASSWORD, plus
+// more accounts in ADMIN_EXTRA_USERS, one "username:password" per line.
 // The page sends Google's ID token with every request; Google's tokeninfo endpoint confirms it is genuine.
 
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 
 const CLIENT_ID = process.env.GOOGLE_CLIENT_ID ?? "";
-const ADMIN_USER = process.env.ADMIN_USER ?? "";
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD ?? "";
-const PASSWORD_READY = Boolean(ADMIN_USER && ADMIN_PASSWORD);
-// A password sign-in lasts this long; changing the password ends every session.
+// Every username and password that may sign in. A line splits at its first colon, so a password may contain one.
+const ACCOUNTS = [
+  [process.env.ADMIN_USER ?? "", process.env.ADMIN_PASSWORD ?? ""],
+  ...(process.env.ADMIN_EXTRA_USERS ?? "").split("\n").map((line) => {
+    const colon = line.indexOf(":");
+    return colon > 0 ? [line.slice(0, colon).trim(), line.slice(colon + 1).trim()] : ["", ""];
+  }),
+].filter(([username, password]) => username && password);
+const PASSWORD_READY = ACCOUNTS.length > 0;
+// A password sign-in lasts this long; changing any password ends every session.
 const SESSION_MS = 12 * 60 * 60_000;
-const SESSION_KEY = createHash("sha256").update(`betak-admin-session:${ADMIN_PASSWORD}`).digest();
+const SESSION_KEY = createHash("sha256").update(`betak-admin-session:${ACCOUNTS.map(([, password]) => password).join("\n")}`).digest();
 // Wrong passwords allowed from one address before it has to wait.
 const MAX_FAILURES = 5;
 const LOCK_MS = 15 * 60_000;
@@ -51,8 +58,9 @@ export function passwordSignIn(address, username, password) {
   if (!PASSWORD_READY) return { error: "off" };
   const record = failures.get(address);
   if (record && record.count >= MAX_FAILURES && record.until > Date.now()) return { error: "locked" };
-  // Both are always compared, so a wrong username takes as long as a wrong password.
-  const right = [same(String(username ?? ""), ADMIN_USER), same(String(password ?? ""), ADMIN_PASSWORD)].every(Boolean);
+  // Every account is compared in full, so a wrong username takes as long as a wrong password.
+  const matches = ACCOUNTS.map(([user, secret]) => [same(String(username ?? ""), user), same(String(password ?? ""), secret)].every(Boolean));
+  const right = matches.includes(true);
   if (!right) {
     if (failures.size > 1000) failures.clear();
     failures.set(address, { count: (record && record.until > Date.now() ? record.count : 0) + 1, until: Date.now() + LOCK_MS });
