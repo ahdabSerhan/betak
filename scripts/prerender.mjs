@@ -152,7 +152,7 @@ writeFileSync(join(DIST, "size-prices.json"), JSON.stringify(Object.fromEntries(
 // The whole catalog for the server: it puts the store's own changes over it and writes the Google feed
 // and the pages of changed products from it.
 writeFileSync(join(DIST, "catalog.json"), JSON.stringify({
-  categories: CATEGORIES.map(({ id, he, en }) => ({ id, he, en })),
+  categories: CATEGORIES.map(({ id, he, en, h1 }) => ({ id, he, en, h1: h1.he })),
   types: TYPE_NAMES,
   products: PRODUCTS.map((product) => {
     const he = detailsOf(product, "he");

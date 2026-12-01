@@ -147,6 +147,15 @@ function described(record) {
   };
 }
 
+const BUILT_IN_BY_ID = new Map(BUILT_IN.products.map((record) => [record.id, record]));
+
+// Whether the store's saved product differs from the one built into the site (a new product always does).
+// Only changed products need pages written by the server; the rest keep their richer pre-built pages.
+function differsFromBuiltIn(record) {
+  const builtIn = BUILT_IN_BY_ID.get(record.id);
+  return !builtIn || Object.keys(builtIn).some((key) => JSON.stringify(builtIn[key]) !== JSON.stringify(record[key]));
+}
+
 // Every product the site sells right now, hidden ones included (marked hidden).
 async function liveCatalog(fresh = false) {
   const changed = new Map((await savedProducts(fresh)).map((record) => [record.id, record]));
@@ -192,7 +201,7 @@ function productPage(product) {
     product.specs.he.length ? `<ul>${product.specs.he.map((spec) => `<li>${escapeHtml(spec)}</li>`).join("")}</ul>` : "",
     product.photos.map((photo, index) => `<img src="${photo}" alt="${escapeHtml(product.name.he)}${index ? ` ${index + 1}` : ""}" width="600" height="600" />`).join(""),
   ].join("");
-  return PAGE_TEMPLATE.replace(/<title>[^<]*<\/title>/, head).replace('<div id="root"></div>', `<div id="root"><main>${body}</main></div>`);
+  return onTemplate(head, body);
 }
 
 // A product photo as base64: an uploaded one from the database, a built-in one from the site's files.
@@ -210,6 +219,28 @@ const sendText = (response, type, text, cache = "public, max-age=300") => {
 
 // The parts of the site that follow the live catalog: the store's changes, uploaded photos, the Google
 // feed, the sitemap and the pages of changed products. Returns false when the address is none of them.
+// The menu every page carries, so search engines can follow links to all categories.
+const MENU = `<nav><a href="/">רהיטי ביתאק</a> · ${BUILT_IN.categories.map((category) => `<a href="/${category.id}">${escapeHtml(category.he)}</a>`).join(" · ")} · <a href="/designer">עצבו חדר</a></nav>`;
+
+// A page with its own head and body, on the site's page template.
+const onTemplate = (head, body) => PAGE_TEMPLATE.replace(/<title>[^<]*<\/title>/, head).replace('<div id="root"></div>', `<div id="root">${MENU}<main>${body}</main></div>`);
+
+// A category page written from the live catalog, so search engines read the current products and prices.
+function categoryPage(category, products) {
+  const url = `${PUBLIC_URL}/${category.id}`;
+  const cheapest = Math.min(...products.map((product) => product.price));
+  const description = `${category.h1} מבית רהיטי ביתאק: ${products.length} דגמים, החל מ-${cheapest.toLocaleString("en-US")} ₪. משלוחים מהירים לכל הארץ.`;
+  const head = [
+    `<title>${escapeHtml(category.h1)} | רהיטי ביתאק</title>`,
+    `<meta name="description" content="${escapeHtml(description)}" />`,
+    `<link rel="canonical" href="${url}" />`,
+    `<meta property="og:title" content="${escapeHtml(category.h1)}" />`,
+    products[0] ? `<meta property="og:image" content="${PUBLIC_URL}${products[0].photos[0]}" />` : "",
+  ].filter(Boolean).join("\n    ");
+  const list = products.map((product) => `<li><a href="${product.path}">${escapeHtml(product.name.he)}</a> – ${product.price.toLocaleString("en-US")} ₪</li>`).join("");
+  return onTemplate(head, `<h1>${escapeHtml(category.h1)}</h1><ul>${list}</ul>`);
+}
+
 let packed = { readAt: -1, body: Buffer.alloc(0) };
 
 async function serveLiveCatalog(pathname, request, response) {
@@ -246,9 +277,18 @@ async function serveLiveCatalog(pathname, request, response) {
     sendText(response, CONTENT_TYPES[".xml"], built.join("\n").replace("</urlset>", `${added.join("\n")}\n</urlset>`));
     return true;
   }
+  if (!PAGE_TEMPLATE) return false;
+  // A category whose products the store changed, added or hid gets its page written from the live catalog.
+  const category = BUILT_IN.categories.find((item) => pathname === `/${item.id}`);
+  if (category) {
+    if (!changed.some((record) => record.category === category.id && differsFromBuiltIn(record))) return false;
+    const products = (await liveCatalog()).filter((product) => product.category === category.id && !product.hidden);
+    sendText(response, CONTENT_TYPES[".html"], categoryPage(category, products), "no-cache");
+    return true;
+  }
   const page = pathname.match(/^\/product\/(\d+)/);
   const record = page && changed.find((item) => item.id === Number(page[1]));
-  if (!record || !PAGE_TEMPLATE) return false;
+  if (!record || !differsFromBuiltIn(record)) return false;
   const product = (await liveCatalog()).find((item) => item.id === record.id);
   // A hidden product answers 404 for search engines; visitors get the site, which shows the home page.
   response.writeHead(product.hidden ? 404 : 200, { "content-type": CONTENT_TYPES[".html"], "cache-control": "no-cache" });
