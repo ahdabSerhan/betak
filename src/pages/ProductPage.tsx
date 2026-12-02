@@ -113,9 +113,12 @@ function Description({ paragraphs }: { paragraphs: string[] }) {
 export function ProductPage({ product }: { product: Product }) {
   // Each product opened is counted as a product view.
   useEffect(() => trackViewItem({ item_id: String(product.id), item_name: product.name.he, item_category: product.category, price: product.price, quantity: 1 }), [product]);
-  const { t, lang, nameOf, addToCart, openCart, showInRoom, isSaved, toggleSaved, setDesign, designNote, designOf, mattressOf, setMattress, extraOf, priceOf } = useShop();
+  const { t, lang, nameOf, addToCart, openCart, showInRoom, isSaved, toggleSaved, setDesign, designNote, designOf, needsFabric, mattressOf, setMattress, extraOf, priceOf } = useShop();
   const [quantity, setQuantity] = useState(1);
   const [view, setView] = useState<View>("photos");
+  // Counts presses of "add to cart" without a fabric; each one opens the fabric step again.
+  const [fabricAsked, setFabricAsked] = useState(0);
+  const missingFabric = needsFabric(product);
   const model = modelOf(product.id);
   const rules = rulesFor(product);
   const design = designOf(product);
@@ -136,6 +139,7 @@ export function ProductPage({ product }: { product: Product }) {
   };
 
   const addAndShowCart = () => {
+    if (missingFabric) return setFabricAsked(fabricAsked + 1);
     addToCart(product.id, quantity);
     openCart();
   };
@@ -151,6 +155,8 @@ export function ProductPage({ product }: { product: Product }) {
       <button className="round light" onClick={() => toggleSaved(product.id)} aria-pressed={saved} aria-label={saved ? t.unsave : t.save}>{saved ? "♥" : "♡"}</button>
     </div>
   );
+  // Shown after a press of "add to cart" while the fabric is still missing.
+  const fabricAlert = <p className="fabric-required" role="alert">{fabricAsked > 0 && missingFabric ? t.fabricRequired : ""}</p>;
 
   return (
     <div className="wrap">
@@ -228,7 +234,7 @@ export function ProductPage({ product }: { product: Product }) {
           )}
 
           {rules && design && (
-            <Configurator product={product} design={design} rules={rules} onChange={changeDesign} onReset={() => { setDesign(product.id, null); setView("photos"); }} key={product.id} />
+            <Configurator product={product} design={design} rules={rules} onChange={changeDesign} onReset={() => { setDesign(product.id, null); setView("photos"); }} fabricAsked={fabricAsked} key={product.id} />
           )}
 
           {/* Sofa beds have no designer: changes are agreed with the store. */}
@@ -239,6 +245,7 @@ export function ProductPage({ product }: { product: Product }) {
           )}
 
           {buyRow}
+          {fabricAlert}
           <div className="buy">
             <a className="btn wa grow" href={whatsappLink(question)} target="_blank" rel="noopener">{t.ask}</a>
             <button type="button" className="btn ghost grow" onClick={() => showInRoom(roomAround(product))}>✦ {t.seeInRoom}</button>

@@ -1,7 +1,7 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Product } from "../data/catalog";
 import { swatchLabel } from "../data/fabrics";
-import { designCode, EXTRA_PER_STEP, EXTRA_STEP_CM, FIRMNESS, seatChoices, SHOW_SEATS, sizeKey, sizeLabel, withWidth, type Design, type DesignRules } from "../lib/custom";
+import { designRows, EXTRA_PER_STEP, EXTRA_STEP_CM, FIRMNESS, seatChoices, SHOW_SEATS, sizeKey, sizeLabel, withWidth, type Design, type DesignRules } from "../lib/custom";
 
 // "160x200" as the width and length of a design.
 const sizeOf = (size: string) => {
@@ -9,6 +9,7 @@ const sizeOf = (size: string) => {
   return { width, depth };
 };
 import { money } from "../lib/format";
+import { calm } from "../lib/motion";
 import { useShop } from "../state/ShopContext";
 import { DesignDrawing } from "./DesignDrawing";
 import { FabricPicker } from "./FabricPicker";
@@ -22,6 +23,8 @@ interface ConfiguratorProps {
   rules: DesignRules;
   onChange: (design: Design) => void;
   onReset: () => void;
+  // Goes up each time the visitor tries to add the piece without a fabric.
+  fabricAsked?: number;
 }
 
 interface SliderProps {
@@ -55,20 +58,10 @@ function useChosen(design: Design): Record<Step, string> {
 
 // "Your design": the finished choice as a small drawing and a table, with a code the store can read it from.
 export function DesignSummary({ product, design, rules }: { product: Product; design: Design; rules: DesignRules }) {
-  const { t } = useShop();
+  const { t, lang } = useShop();
   const [copied, setCopied] = useState(false);
-  const chosen = useChosen(design);
-  const code = designCode(product, design);
 
-  const spec: [label: string, value: string][] = [
-    [t.specShape, t.shapes[rules.shape]],
-    [t.specSize, chosen.size],
-    ...(SHOW_SEATS && rules.seats.length > 0 ? [[t.specSeats, chosen.seats] as [string, string]] : []),
-    ...(rules.chaise ? [[t.configChaise, `${t.sides[design.chaiseSide]} · ${design.chaiseLength} ${t.cm}`] as [string, string], [t.configChaiseDepth, `${design.chaiseDepth} ${t.cm}`] as [string, string]] : []),
-    [t.specColorCode, chosen.fabric],
-    [t.configSteps.firmness, chosen.firmness],
-    [t.specCode, code],
-  ];
+  const spec = designRows(product, design, rules, t, lang);
 
   const copySpec = async () => {
     await navigator.clipboard?.writeText(spec.map(([label, value]) => `${label}: ${value}`).join("\n"));
@@ -89,13 +82,21 @@ export function DesignSummary({ product, design, rules }: { product: Product; de
 }
 
 // "Make it yours": numbered sections that expand in place; each closed row shows the current choice.
-export function Configurator({ product, design, rules, onChange, onReset }: ConfiguratorProps) {
+export function Configurator({ product, design, rules, onChange, onReset, fabricAsked = 0 }: ConfiguratorProps) {
   const { t } = useShop();
+  const fabricStep = useRef<HTMLDivElement>(null);
   const steps: Step[] = SHOW_SEATS && rules.seats.length > 0 ? ["size", "seats", "fabric", "firmness"] : ["size", "fabric", "firmness"];
   const [open, setOpen] = useState<Step | null>("size");
   const change = (part: Partial<Design>) => onChange({ ...design, ...part });
 
   const chosen = useChosen(design);
+
+  // A missing fabric opens the fabric step and brings it into view.
+  useEffect(() => {
+    if (fabricAsked === 0) return;
+    setOpen("fabric");
+    fabricStep.current?.scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: "center" });
+  }, [fabricAsked]);
 
   const panels: Record<Step, ReactNode> = {
     size: (
@@ -183,9 +184,11 @@ export function Configurator({ product, design, rules, onChange, onReset }: Conf
       </header>
 
       {steps.map((step, index) => (
-        <Fold number={index + 1} title={t.configSteps[step]} chosen={chosen[step]} open={open === step} onToggle={() => setOpen(open === step ? null : step)} key={step}>
-          {panels[step]}
-        </Fold>
+        <div ref={step === "fabric" ? fabricStep : undefined} className={step === "fabric" && fabricAsked > 0 && !design.colorCode ? "config-missing" : undefined} key={step}>
+          <Fold number={index + 1} title={t.configSteps[step]} required={step === "fabric"} chosen={chosen[step]} open={open === step} onToggle={() => setOpen(open === step ? null : step)}>
+            {panels[step]}
+          </Fold>
+        </div>
       ))}
     </section>
   );

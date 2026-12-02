@@ -7,6 +7,8 @@ export interface OrderLine {
   name: string;
   sku: string;
   design: string;
+  // The chosen sizes, fabric and firmness as labelled rows, e.g. ["אורך", "310 ס\"מ"].
+  specs?: [label: string, value: string][];
   quantity: number;
   price: number;
   // The chosen sofa sizes in cm (or a mattress size), so the server can add the size extra itself.

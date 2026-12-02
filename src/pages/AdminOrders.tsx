@@ -118,7 +118,13 @@ function OrderLines({ lines }: { lines: Omit<OrderLine, "size">[] }) {
         return (
           <li key={index}>
             {photo && <img src={photo} alt="" width={56} height={56} loading="lazy" />}
-            <span>{line.name}{line.sku && ` (${line.sku})`} ×{line.quantity}{line.design && <small className="muted"> {line.design}</small>}</span>
+            <span>
+              {line.name}{line.sku && ` (${line.sku})`} ×{line.quantity}
+              {/* The chosen sizes and fabric as labelled rows; older orders have one line of text. */}
+              {line.specs?.length ? (
+                <dl className="order-specs">{line.specs.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+              ) : line.design && <small className="muted"> {line.design}</small>}
+            </span>
           </li>
         );
       })}
