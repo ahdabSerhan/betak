@@ -34,12 +34,26 @@ const HEAD = `${CELL};background:#f5f3ef;font-size:13px;color:#555;white-space:n
 // One row of the customer table; an empty value leaves the row out.
 const detail = (label, value) => (value ? `<tr><td style="${HEAD};width:110px">${escape(label)}</td><td style="${CELL}">${escape(value)}</td></tr>` : "");
 
+// The chosen design under its item, across the whole table so long sizes stay on one line:
+// labelled rows when the order has them, else the older one-line note split at its dots.
+function designRows(line) {
+  const rows = line.specs?.length > 0 ? line.specs : (line.design ? line.design.split(" · ").map((part) => ["", part]) : []);
+  if (rows.length === 0) return "";
+  // Values are kept left to right inside (sizes, codes) and long codes may break anywhere.
+  const body = rows.map(([label, value]) => `<tr>${label ? `<td style="padding:3px 10px;color:#666;font-size:13px;white-space:nowrap;vertical-align:top;width:1%">${escape(label)}</td>` : ""}`
+    + `<td style="padding:3px 10px;font-size:14px;font-weight:bold;word-break:break-all" ${label ? "" : "colspan=\"2\""}><bdi>${escape(value)}</bdi></td></tr>`).join("");
+  return `<tr><td style="${CELL}" colspan="5"><table role="presentation" style="width:100%;border-collapse:collapse;background:#faf8f4;border-radius:6px">${body}</table></td></tr>`;
+}
+
 function itemRow(line, siteUrl) {
   const photo = photoOf(line, siteUrl);
   const image = photo ? `<img src="${escape(photo)}" alt="" width="72" height="72" style="border-radius:6px;object-fit:cover;display:block">` : "";
-  const small = [line.sku, line.design].filter(Boolean).map((part) => `<br><small style="color:#666">${escape(part)}</small>`).join("");
-  return `<tr><td style="${CELL};width:72px">${image}</td><td style="${CELL}">${escape(line.name)}${small}</td>`
-    + `<td style="${CELL}">${money(line.price)}</td><td style="${CELL}">${line.quantity}</td><td style="${CELL}">${money(line.price * line.quantity)}</td></tr>`;
+  const sku = line.sku ? `<br><small style="color:#666">${escape(line.sku)}</small>` : "";
+  // With design rows below, the item row has no line under it, so the two read as one item.
+  const cell = designRows(line) ? CELL.replace("border-bottom:1px solid #e3e0da", "border-bottom:0") : CELL;
+  return `<tr><td style="${cell};width:72px">${image}</td><td style="${cell}">${escape(line.name)}${sku}</td>`
+    + `<td style="${cell};white-space:nowrap">${money(line.price)}</td><td style="${cell}">${line.quantity}</td><td style="${cell};white-space:nowrap">${money(line.price * line.quantity)}</td></tr>`
+    + designRows(line);
 }
 
 // The whole sheet as an HTML page, in the order's language.

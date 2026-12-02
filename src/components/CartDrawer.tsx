@@ -4,12 +4,12 @@ import { newCheckoutId, reachable, saveDraft, type CheckoutDraft } from "../lib/
 import { slotForProduct } from "../lib/designer";
 import { money, whatsappLink } from "../lib/format";
 import { addressLine, paymentConfig, saveOrder, type Address, type NewOrder, type PayChoice, type PaymentConfig, type PayWith } from "../lib/orders";
-import { href } from "../lib/routes";
+import { href, productHref } from "../lib/routes";
 import { useShop, type CartLine } from "../state/ShopContext";
 import { PaymentDialog } from "./PaymentDialog";
 
 function CartRow({ line }: { line: CartLine }) {
-  const { t, nameOf, addToCart, designNote, priceOf } = useShop();
+  const { t, nameOf, addToCart, designNote, needsFabric, priceOf, closeCart } = useShop();
   const { product, quantity } = line;
 
   return (
@@ -18,6 +18,8 @@ function CartRow({ line }: { line: CartLine }) {
       <div>
         <b>{nameOf(product)}</b>
         {designNote(product) && <small className="line-design">{designNote(product)}</small>}
+        {/* A piece with a fabric choice cannot be ordered until its fabric is picked. */}
+        {needsFabric(product) && <a className="line-missing" href={productHref(product)} onClick={closeCart}>{t.fabricRequiredCart}</a>}
         <div className="price muted">{money(priceOf(product))}</div>
         <div className="qty">
           <button onClick={() => addToCart(product.id, -1)} aria-label="-">−</button>
@@ -42,7 +44,7 @@ function Field({ label, required, children }: { label: string; required?: boolea
 }
 
 export function CartDrawer() {
-  const { t, lang, nameOf, cartLines, cartTotal, closeCart, showInRoom, designNote, sizeOf, priceOf } = useShop();
+  const { t, lang, nameOf, cartLines, cartTotal, closeCart, showInRoom, designNote, designSpecs, needsFabric, sizeOf, priceOf } = useShop();
   const c = t.checkout;
   const [details, setDetails] = useState(EMPTY_DETAILS);
   const [address, setAddress] = useState(EMPTY_ADDRESS);
@@ -97,7 +99,7 @@ export function CartDrawer() {
   ].join("\n");
 
   // The sofa sizes the server prices the line by (none for a product sold as it is).
-  const orderLines = () => cartLines.map(({ product, quantity }) => ({ productId: product.id, name: product.name.he, sku: product.sku, design: designNote(product) ?? "", quantity, price: priceOf(product), size: sizeOf(product) }));
+  const orderLines = () => cartLines.map(({ product, quantity }) => ({ productId: product.id, name: product.name.he, sku: product.sku, design: designNote(product) ?? "", specs: designSpecs(product) ?? undefined, quantity, price: priceOf(product), size: sizeOf(product) }));
 
   const analyticsItems = (): AnalyticsItem[] => cartLines.map(({ product, quantity }) => ({ item_id: String(product.id), item_name: product.name.he, item_category: product.category, price: priceOf(product), quantity }));
 
@@ -179,6 +181,8 @@ export function CartDrawer() {
 
   const sendOrder = (event: FormEvent) => {
     event.preventDefault();
+    // Every piece with a fabric choice needs its fabric before the order goes out.
+    if (cartLines.some(({ product }) => needsFabric(product))) return setMessage(t.fabricRequiredOrder);
     setSending(true);
     return payWith === "card" ? payByCard() : orderByPhone();
   };

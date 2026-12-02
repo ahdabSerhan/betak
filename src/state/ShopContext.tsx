@@ -3,7 +3,7 @@ import { productById, type Product } from "../data/catalog";
 import { navigate } from "../hooks/useRoute";
 import { trackAddToCart } from "../lib/analytics";
 import { usePersistentState } from "../hooks/usePersistentState";
-import { describeDesign, isMattress, mattressSize, rulesFor, savedDesign, sizeExtra, sizeKey, sizeLabel, type Design } from "../lib/custom";
+import { describeDesign, designRows, isMattress, mattressSize, rulesFor, savedDesign, sizeExtra, sizeKey, sizeLabel, type Design, type SpecRow } from "../lib/custom";
 import type { Piece } from "../lib/designer";
 import type { RoomDimensions } from "../lib/measure";
 import { askEsentrix, esentrixEnabled, loadEsentrixWidget } from "../lib/esentrix";
@@ -48,6 +48,10 @@ interface Shop {
   designs: Record<number, Design>;
   setDesign: (productId: number, design: Design | null) => void;
   designNote: (product: Product) => string | null;
+  // The same choices as labelled rows for the order (null for a product sold as it is).
+  designSpecs: (product: Product) => SpecRow[] | null;
+  // True for a product with a fabric choice whose fabric was not picked yet; it cannot be ordered so.
+  needsFabric: (product: Product) => boolean;
   // The full design (with standard choices filled in), or null for a product sold as it is.
   designOf: (product: Product) => Design | null;
   // A mattress's chosen size ("160x200"); the listed size until the visitor picks another.
@@ -175,6 +179,13 @@ export function ShopProvider({ children }: { children: ReactNode }) {
         const design = designOf(product);
         return rules && design && designs[product.id] ? describeDesign(design, rules, TEXT[lang], lang) : null;
       },
+      designSpecs: (product) => {
+        if (isMattress(product)) return [[TEXT[lang].mattressSize, `${sizeLabel(mattressOf(product))} ${TEXT[lang].cm}`]];
+        const rules = rulesFor(product);
+        const design = designOf(product);
+        return rules && design ? designRows(product, design, rules, TEXT[lang], lang) : null;
+      },
+      needsFabric: (product) => Boolean(rulesFor(product) && !designOf(product)?.colorCode),
       designOf,
       mattressOf,
       setMattress: (productId, size) => setMattresses((current) => ({ ...current, [productId]: size })),

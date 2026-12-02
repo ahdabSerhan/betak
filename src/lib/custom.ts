@@ -3,7 +3,7 @@ import type { Product, ProductType } from "../data/catalog";
 import { footprint } from "./measure";
 import { detailsOf } from "../data/details";
 import { swatchLabel } from "../data/fabrics";
-import type { Lang } from "../i18n/text";
+import type { Lang, Text } from "../i18n/text";
 
 export type Side = "left" | "right";
 export type Firmness = "soft" | "medium" | "firm";
@@ -245,4 +245,30 @@ export function describeDesign(design: Design, rules: DesignRules, words: Design
     fabricText(design, words, lang),
     words.firmness[design.firmness],
   ].filter(Boolean).join(" · ");
+}
+
+// One labelled row of a design, e.g. ["אורך השזלונג (רוחב)", "230 ס\"מ"].
+export type SpecRow = [label: string, value: string];
+
+// The whole design as labelled rows, for the product page, the cart and the order email.
+export function designRows(product: Product, design: Design, rules: DesignRules, t: Text, lang: Lang): SpecRow[] {
+  const cm = (size: number) => `${size} ${t.cm}`;
+  // The length row is named like its slider in the configurator.
+  const lengthLabel = rules.shape === "bed" ? t.configMattress : rules.shape === "seat" && rules.depths.length === 0 ? t.configWidth : t.configSofaLength;
+  const depthLabel = rules.shape === "bed" ? t.configLength : rules.chaise ? t.configSofaDepth : t.configDepth;
+  const sizes: SpecRow[] = rules.sizes
+    ? [[t.mattressSizes, `${sizeLabel(sizeKey(design))} ${t.cm}`]]
+    : [[lengthLabel, cm(design.width)], ...(rules.depths.length > 0 ? [[depthLabel, cm(design.depth)] as SpecRow] : [])];
+  const chaise: SpecRow[] = rules.chaise
+    ? [[t.configChaise, cm(design.chaiseLength)], [t.configChaiseDepth, cm(design.chaiseDepth)], [t.configSide, t.sides[design.chaiseSide]]]
+    : [];
+  return [
+    [t.specShape, t.shapes[rules.shape]],
+    ...sizes,
+    ...chaise,
+    ...(SHOW_SEATS && rules.seats.length > 0 ? [[t.specSeats, t.seatsCount(design.seats)] as SpecRow] : []),
+    [t.fabricLabel, design.colorCode ? swatchLabel(design.colorCode, lang) : t.colorCodeMissing],
+    [t.configSteps.firmness, t.firmness[design.firmness]],
+    [t.specCode, designCode(product, design)],
+  ];
 }

@@ -23,6 +23,11 @@ export function linePrice(price, extras, size) {
 
 const text = (value, max) => (typeof value === "string" ? value.trim().slice(0, max) : "");
 
+// The labelled rows of a design (sizes, fabric, firmness), each [label, value]; anything else is dropped.
+const specRows = (value) => (Array.isArray(value) ? value : []).slice(0, 15)
+  .map((row) => (Array.isArray(row) ? [text(row[0], 60), text(row[1], 120)] : null))
+  .filter((row) => row && row[0] && row[1]);
+
 const ADDRESS_FIELDS = { city: 60, street: 80, house: 10, entrance: 10, floor: 10, apartment: 10, entryCode: 20, zip: 10 };
 
 // The order as the store keeps it, or an error message when something required is missing.
@@ -44,6 +49,7 @@ export function cleanOrder(input, priceOf) {
       name: text(line?.name, 200),
       sku: text(line?.sku, 40),
       design: text(line?.design, 500),
+      specs: specRows(line?.specs),
       quantity: Math.min(99, Math.max(1, Math.trunc(Number(line?.quantity) || 1))),
       price: priceOf ? priceOf(productId, line?.size) : Math.max(0, Number(line?.price) || 0),
     };
@@ -74,6 +80,7 @@ export function cleanEdit(input) {
     name: text(line?.name, 200),
     sku: text(line?.sku, 40),
     design: text(line?.design, 500),
+    specs: specRows(line?.specs),
     quantity: Math.min(99, Math.max(1, Math.trunc(Number(line?.quantity) || 1))),
     price: Math.max(0, Math.round(Number(line?.price) || 0)),
   })).filter((line) => line.name);
