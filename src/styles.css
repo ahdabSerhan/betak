@@ -1030,6 +1030,8 @@ html.a11y-grayscale { filter: grayscale(1); }
 .order-form input, .order-form textarea, .order-form select { font: inherit; font-weight: 400; padding: 9px 12px; border: 1px solid var(--muted); border-radius: 4px; background: var(--surface); }
 .order-form input[dir="ltr"] { text-align: end; }
 .order-saved { margin: 0; font-weight: 600; }
+/* Delivery and assembly, paid to the carrier, under the order total. */
+.delivery-note { margin: 0; font-size: 14px; color: var(--muted); }
 .order-saved:empty { display: none; }
 .drawer button.btn:disabled { opacity: .7; cursor: wait; }
 

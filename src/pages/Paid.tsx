@@ -34,6 +34,7 @@ export function Paid() {
           {hasTotal && (<><dt>{t.paid.total}</dt><dd>{money(total)}</dd></>)}
         </dl>
       )}
+      <p className="delivery-note">{t.delivery}</p>
       <p>{t.paid.more}</p>
       <p><a className="btn" href={href("home")}>{t.paid.home}</a></p>
     </div>

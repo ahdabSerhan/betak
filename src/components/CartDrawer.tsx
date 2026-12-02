@@ -95,6 +95,7 @@ export function CartDrawer() {
     `${c.elevator} ${details.elevator === "yes" ? c.yes : c.no}`,
     ...cartLines.map(({ product, quantity }) => `• ${nameOf(product)}${product.sku ? ` (${product.sku})` : ""} ×${quantity} ${money(priceOf(product) * quantity)}${designNote(product) ? `\n   ${designNote(product)}` : ""}`),
     `${t.total}: ${money(cartTotal)}`,
+    t.delivery,
     ...(details.note.trim() ? [details.note.trim()] : []),
   ].join("\n");
 
@@ -283,6 +284,8 @@ export function CartDrawer() {
             <span>{t.total}</span>
             <span>{money(cartTotal)}</span>
           </div>
+          {/* Delivery is not charged on the site: the customer pays the carrier on the day. */}
+          {cartLines.length > 0 && <p className="delivery-note">{t.delivery}</p>}
           {cartLines.length > 0 && (
             <>
               <button className={payWith === "card" ? "btn" : "btn wa"} form="order-form" disabled={sending}>{sending ? t.orderSending : payWith === "card" ? c.toPayment : c.sendPhone}</button>
