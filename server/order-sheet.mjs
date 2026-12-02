@@ -8,7 +8,7 @@ const photoOf = (line, siteUrl) => (line.productId ? `${siteUrl}/img/p${line.pro
 const LABELS = {
   he: {
     number: "מספר ההזמנה", thanks: "תודה שהזמנת מאתרנו", items: "רשימת המוצרים בהזמנה", item: "תאור", price: "מחיר", quantity: "כמות", sum: "סה\"כ",
-    total: "סה\"כ לתשלום", time: "זמן ביצוע הזמנה", customer: "פרטי הלקוח", name: "שם הלקוח", phone: "טלפון", phone2: "נייד", email: "Email",
+    total: "סה\"כ לתשלום", subtotal: "סיכום ביניים", shipping: "סה\"כ משלוח", delivery: "משלוח, הובלה והרכבה תשלום במזומן למוביל במועד האספקה 450 ש\"ח", time: "זמן ביצוע הזמנה", customer: "פרטי הלקוח", name: "שם הלקוח", phone: "טלפון", phone2: "נייד", email: "Email",
     city: "עיר", street: "רחוב", entrance: "כניסה", floor: "קומה", apartment: "דירה", entryCode: "קוד כניסה", zip: "מיקוד", note: "הערות",
     elevator: "יש מעלית?", yes: "כן", no: "לא", payment: "אמצעי תשלום", reference: "אסמכתא", installments: "תשלומים", oldStatus: "סטטוס",
     pay: { phone: "הזמנה טלפונית", "old-card": "כרטיס אשראי", pending: "כרטיס אשראי: עוד לא שולם", reported: "כרטיס אשראי: שולם", failed: "כרטיס אשראי: התשלום נכשל", "amount-mismatch": "כרטיס אשראי: שולם סכום אחר" },
@@ -16,7 +16,7 @@ const LABELS = {
   },
   en: {
     number: "Order number", thanks: "Thank you for your order", items: "Items in the order", item: "Description", price: "Price", quantity: "Quantity", sum: "Total",
-    total: "Total to pay", time: "Ordered at", customer: "Customer details", name: "Name", phone: "Phone", phone2: "Other phone", email: "Email",
+    total: "Total to pay", subtotal: "Subtotal", shipping: "Delivery charged", delivery: "Delivery, transport and assembly: ₪450, paid in cash to the carrier on the delivery day", time: "Ordered at", customer: "Customer details", name: "Name", phone: "Phone", phone2: "Other phone", email: "Email",
     city: "City", street: "Street", entrance: "Entrance", floor: "Floor", apartment: "Apartment", entryCode: "Entry code", zip: "Postcode", note: "Notes",
     elevator: "Lift?", yes: "Yes", no: "No", payment: "Payment", reference: "Reference", installments: "Instalments", oldStatus: "Status",
     pay: { phone: "Phone order", "old-card": "Credit card", pending: "Credit card: not paid yet", reported: "Credit card: paid", failed: "Credit card: payment failed", "amount-mismatch": "Credit card: a different amount was paid" },
@@ -78,6 +78,8 @@ export function orderSheet(order, siteUrl) {
 <table role="presentation" style="width:100%;border-collapse:collapse">
 <tr><td style="${HEAD}" colspan="2">${escape(t.item)}</td><td style="${HEAD}">${escape(t.price)}</td><td style="${HEAD}">${escape(t.quantity)}</td><td style="${HEAD}">${escape(t.sum)}</td></tr>
 ${order.lines.map((line) => itemRow(line, siteUrl)).join("\n")}
+<tr><td style="${CELL}" colspan="4">${escape(t.subtotal)}</td><td style="${CELL}">${money(order.total)}</td></tr>
+<tr><td style="${CELL}" colspan="3">${escape(t.delivery)}</td><td style="${CELL}">${escape(t.shipping)}</td><td style="${CELL}">${money(0)}</td></tr>
 <tr><td style="${CELL};font-weight:bold" colspan="4">${escape(t.total)}</td><td style="${CELL};font-weight:bold">${money(order.total)}</td></tr>
 </table>
 <p style="margin:10px 0">${escape(t.time)}: ${escape(when)}</p>
