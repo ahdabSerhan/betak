@@ -3,7 +3,7 @@ import { rememberPendingOrder, trackBeginCheckout, trackPurchase, type Analytics
 import { newCheckoutId, reachable, saveDraft, type CheckoutDraft } from "../lib/checkouts";
 import { slotForProduct } from "../lib/designer";
 import { money, whatsappLink } from "../lib/format";
-import { addressLine, paymentConfig, saveOrder, type Address, type NewOrder, type PayChoice, type PaymentConfig, type PayWith } from "../lib/orders";
+import { addressLine, paymentConfig, rememberWhatsApp, saveOrder, type Address, type NewOrder, type PayChoice, type PaymentConfig, type PayWith } from "../lib/orders";
 import { href, productHref } from "../lib/routes";
 import { navigate } from "../hooks/useRoute";
 import { useShop, type CartLine } from "../state/ShopContext";
@@ -158,32 +158,24 @@ export function CartDrawer() {
     setPaying({ url: saved.payUrl, number: saved.number });
   };
 
-  // A phone order is saved for the store's orders page, then WhatsApp opens. WhatsApp opens even if saving fails.
+  // A phone order is saved, then this tab moves to the whole order (as the order email shows it),
+  // where a button sends it on WhatsApp. When saving fails, WhatsApp opens straight away with the order.
   const orderByPhone = async () => {
-    // The tab is opened now, while the click still counts, so browsers do not block it.
-    const whatsapp = window.open("", "_blank");
     await settleDraft();
     const saved = await saveOrder(newOrder());
-    // Changes after this order belong to a new checkout.
-    if (saved) {
-      trackPurchase(saved.number, saved.total, analyticsItems(), "phone");
-      checkoutId.current = newCheckoutId();
-      orderedKey.current = draftKey;
-    }
-    setSending(false);
-    setMessage(saved ? t.orderSaved(saved.number, money(saved.total)) : "");
     const link = whatsappLink(orderMessage(saved?.number ?? null));
-    if (whatsapp) {
-      whatsapp.opener = null;
-      whatsapp.location.href = link;
-      // While WhatsApp opens in its own tab, this tab shows the whole order, as the order email does.
-      if (saved?.viewKey) {
-        closeCart();
-        navigate("paid", `?order=${saved.number}&key=${saved.viewKey}`);
-      }
-    } else {
+    setSending(false);
+    if (!saved?.viewKey) {
       window.location.href = link;
+      return;
     }
+    trackPurchase(saved.number, saved.total, analyticsItems(), "phone");
+    // Changes after this order belong to a new checkout.
+    checkoutId.current = newCheckoutId();
+    orderedKey.current = draftKey;
+    rememberWhatsApp(saved.number, link);
+    closeCart();
+    navigate("paid", `?order=${saved.number}&key=${saved.viewKey}`);
   };
 
   const sendOrder = (event: FormEvent) => {

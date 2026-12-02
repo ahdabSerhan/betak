@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { trackPaidOrder } from "../lib/analytics";
-import { money } from "../lib/format";
-import { viewOrder, type PayWith } from "../lib/orders";
+import { money, whatsappLink } from "../lib/format";
+import { rememberedWhatsApp, viewOrder, type PayWith } from "../lib/orders";
 import { href } from "../lib/routes";
 import { useShop } from "../state/ShopContext";
 
@@ -52,6 +52,13 @@ export function Paid() {
     <div className="wrap page stack paid-page">
       <h1>{t.paid.title}</h1>
       <p className="lead">{t.paid.text}</p>
+      {order?.payWith === "phone" && (
+        // A phone order goes on in WhatsApp; the message with the order is ready to send.
+        <div className="paid-whatsapp">
+          <p>{t.paid.phoneMore}</p>
+          <a className="btn wa" href={rememberedWhatsApp(number) || whatsappLink(`${t.orderNumber}: ${number}`)} target="_blank" rel="noopener">{t.paid.whatsapp}</a>
+        </div>
+      )}
       {order ? (
         // The sheet comes from the server with every value escaped, as in the email.
         <div className="order-view" dangerouslySetInnerHTML={{ __html: order.html }} />
@@ -66,7 +73,7 @@ export function Paid() {
           <p className="delivery-note">{t.delivery}</p>
         </>
       )}
-      <p>{order?.payWith === "phone" ? t.paid.phoneMore : t.paid.more}</p>
+      {order?.payWith !== "phone" && <p>{t.paid.more}</p>}
       <p className="paid-actions">
         {order && <button type="button" className="btn ghost" onClick={() => window.print()}>{t.paid.print}</button>}
         <a className="btn" href={href("home")}>{t.paid.home}</a>
