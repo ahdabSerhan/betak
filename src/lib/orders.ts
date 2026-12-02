@@ -111,6 +111,23 @@ export async function viewOrder(number: string, key: string): Promise<{ number: 
   }
 }
 
+// The WhatsApp link of a phone order, kept for its thank-you page in this tab.
+const whatsappKey = (number: number | string) => `betak.whatsapp.${number}`;
+export function rememberWhatsApp(number: number, link: string) {
+  try {
+    sessionStorage.setItem(whatsappKey(number), link);
+  } catch {
+    // Storage is blocked: the thank-you page offers the store's plain WhatsApp link instead.
+  }
+}
+export function rememberedWhatsApp(number: string) {
+  try {
+    return sessionStorage.getItem(whatsappKey(number)) ?? "";
+  } catch {
+    return "";
+  }
+}
+
 const NO_PAYMENTS: PaymentConfig = { card: false, maxPayments: 1, wallets: [] };
 
 // Whether card payment is set up on the server, the most installments offered, and the wallets offered.

@@ -1077,6 +1077,8 @@ html.a11y-grayscale { filter: grayscale(1); }
 /* The whole order on the thank-you page, as the order email shows it; the sheet keeps its own light colours. */
 .order-view { background: #fff; color: #222; border: 1px solid var(--line); border-radius: 12px; padding: 16px 12px; overflow-x: auto; }
 .order-view img { max-width: none; }
+.paid-whatsapp { display: grid; gap: 12px; justify-items: start; padding: 16px 20px; border: 1px solid var(--whatsapp); border-radius: 12px; }
+.paid-whatsapp p { margin: 0; }
 .paid-actions { display: flex; flex-wrap: wrap; gap: 12px; }
 /* Printing the thank-you page prints only the order. */
 @media print {
