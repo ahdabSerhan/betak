@@ -1145,7 +1145,7 @@ body:has(.find) .agent-dock { display: none; }
 .dash-ranges { display: inline-flex; justify-self: start; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 999px; background: var(--line); }
 .dash-ranges button { padding: 7px 16px; border: 0; border-radius: 999px; background: none; font: inherit; font-weight: 600; color: var(--ink); cursor: pointer; }
 .dash-ranges button[aria-pressed="true"] { background: var(--ink); color: var(--cream); }
-.dash-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin: 0; }
+.dash-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; margin: 0; }
 .dash-tile, .dash-panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
 .dash-tile { display: grid; gap: 2px; padding: 18px 20px; }
 .dash-tile dt { color: var(--muted); font-size: 15px; }

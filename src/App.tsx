@@ -9,7 +9,8 @@ import { GoogleReviews } from "./components/GoogleReviews";
 import { Header } from "./components/Header";
 import { CATEGORIES } from "./data/catalog";
 import { useRoute } from "./hooks/useRoute";
-import { productFromRoute } from "./lib/routes";
+import { isRoute, productFromRoute, USES_PATHS } from "./lib/routes";
+import { countView } from "./lib/visits";
 import { esentrixEnabled } from "./lib/esentrix";
 import { startSmoothScroll } from "./lib/motion";
 import { About } from "./pages/About";
@@ -55,6 +56,11 @@ export function App() {
 
   // Smooth scrolling for the whole site; it stops when the visitor asks for less motion.
   useEffect(() => startSmoothScroll(), []);
+
+  // Every page shown on the real site adds to the visit counts on the store's dashboard.
+  useEffect(() => {
+    if (USES_PATHS && isRoute(route)) countView(route);
+  }, [route]);
 
   // The store's orders page and the after-payment page are never indexed.
   useEffect(() => {
