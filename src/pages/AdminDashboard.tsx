@@ -1,7 +1,10 @@
 import { useMemo, useState } from "react";
+import { CATEGORIES } from "../data/catalog";
 import { money } from "../lib/format";
 import type { Message } from "../lib/messages";
 import type { Order } from "../lib/orders";
+import { productFromRoute } from "../lib/routes";
+import type { VisitDay } from "../lib/visits";
 import { useShop } from "../state/ShopContext";
 
 // A checkout a customer started, finished or not, as the dashboard needs it.
@@ -15,6 +18,7 @@ interface DashboardProps {
   orders: Order[];
   messages: Message[];
   started: Started[];
+  visits: VisitDay[];
 }
 
 // The ranges the dashboard offers, in days; 0 is everything.
@@ -29,6 +33,9 @@ const digits = (phone: string) => phone.replace(/\D/g, "");
 const whatsappNumber = (phone: string) => (digits(phone).startsWith("0") ? `972${digits(phone).slice(1)}` : digits(phone));
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
 const startOfDay = (time: number) => new Date(time).setHours(0, 0, 0, 0);
+// A counted day ("2026-12-02") as local midnight, like the other dates on the dashboard.
+const dayTime = (day: string) => new Date(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10))).getTime();
+const percent = (part: number, whole: number) => (whole ? Math.round((part / whole) * 1000) / 10 : 0);
 
 // The change from the previous period, in percent; null when there is nothing to compare with.
 function change(now: number, before: number): number | null {
@@ -53,56 +60,55 @@ function Tile({ label, value, delta, note }: { label: string; value: string; del
   );
 }
 
-interface Bucket {
+// One bar of a chart: its value, the words that describe it, and its row in the table under it.
+interface Bar {
   label: string;
-  total: number;
-  count: number;
+  value: number;
+  text: string;
+  cells: (string | number)[];
 }
 
-// Revenue over time, in days, weeks or months so the bars stay readable.
-function bucketsOf(orders: Order[], from: number, to: number, lang: string): Bucket[] {
+// Splits the range into days, weeks or months so the bars stay readable, and makes one bar of each.
+function barsOf(from: number, to: number, lang: string, make: (start: number, end: number, label: string) => Bar): Bar[] {
   const days = Math.round((to - from) / DAY_MS);
   const step = days <= 31 ? 1 : days <= 120 ? 7 : 30;
   const format = new Intl.DateTimeFormat(lang, step === 30 ? { month: "short", year: "2-digit" } : { day: "numeric", month: "numeric" });
-  const buckets: Bucket[] = [];
-  for (let start = from; start < to; start += step * DAY_MS) {
-    const inside = orders.filter((order) => Date.parse(order.createdAt) >= start && Date.parse(order.createdAt) < start + step * DAY_MS);
-    buckets.push({ label: format.format(start), total: sum(inside.map((order) => order.total)), count: inside.length });
-  }
-  return buckets;
+  const bars: Bar[] = [];
+  for (let start = from; start < to; start += step * DAY_MS) bars.push(make(start, start + step * DAY_MS, format.format(start)));
+  return bars;
 }
 
-// Revenue per period as thin bars; pointing at a bar shows its numbers, and a table holds the same data.
-function RevenueChart({ buckets }: { buckets: Bucket[] }) {
-  const { t } = useShop();
-  const d = t.admin.dash;
+// Values over time as thin bars; pointing at a bar shows its numbers, and a table holds the same data.
+function BarChart({ title, bars, columns, peak, note, wide = false }: { title: string; bars: Bar[]; columns: string[]; peak: string; note?: string; wide?: boolean }) {
+  const d = useShop().t.admin.dash;
   const [hovered, setHovered] = useState<number | null>(null);
-  const peak = Math.max(...buckets.map((bucket) => bucket.total), 1);
-  const slot = CHART.width / buckets.length;
-  const bar = Math.min(slot - CHART.gap, CHART.maxBar);
+  const top = Math.max(...bars.map((bar) => bar.value), 1);
+  const slot = CHART.width / bars.length;
+  const width = Math.min(slot - CHART.gap, CHART.maxBar);
   const plot = CHART.height - CHART.top - CHART.bottom;
-  const shown = hovered === null ? null : buckets[hovered];
+  const shown = hovered === null ? null : bars[hovered];
   // A label under every nth bar, so they never collide.
-  const every = Math.ceil(buckets.length / 8);
+  const every = Math.ceil(bars.length / 8);
 
   return (
-    <section className="dash-panel dash-wide">
+    <section className={wide ? "dash-panel dash-wide" : "dash-panel"}>
       <header className="dash-panel-head">
-        <h2>{d.revenue}</h2>
-        <span className="muted" aria-live="polite">{shown ? `${shown.label}: ${money(shown.total)} · ${d.ordersCount(shown.count)}` : d.peak(money(peak))}</span>
+        <h2>{title}</h2>
+        <span className="muted" aria-live="polite">{shown ? `${shown.label}: ${shown.text}` : peak}</span>
       </header>
-      <svg className="dash-chart" viewBox={`0 0 ${CHART.width} ${CHART.height}`} role="img" aria-label={d.revenue} onPointerLeave={() => setHovered(null)}>
+      {note && <p className="muted dash-note">{note}</p>}
+      <svg className="dash-chart" viewBox={`0 0 ${CHART.width} ${CHART.height}`} role="img" aria-label={title} onPointerLeave={() => setHovered(null)}>
         <line className="dash-axis" x1="0" x2={CHART.width} y1={CHART.height - CHART.bottom} y2={CHART.height - CHART.bottom} />
-        {buckets.map((bucket, index) => {
-          const height = bucket.total === 0 ? 0 : Math.max((bucket.total / peak) * plot, 3);
-          const x = index * slot + (slot - bar) / 2;
+        {bars.map((bar, index) => {
+          const height = bar.value === 0 ? 0 : Math.max((bar.value / top) * plot, 3);
+          const x = index * slot + (slot - width) / 2;
           const y = CHART.height - CHART.bottom - height;
           return (
             <g key={index} onPointerEnter={() => setHovered(index)}>
               {/* The whole column takes the pointer, so thin and empty bars are easy to hit. */}
               <rect className="dash-hit" x={index * slot} y="0" width={slot} height={CHART.height} />
-              {height > 0 && <path className={`dash-bar${hovered === index ? " on" : ""}`} d={`M${x},${y + height} V${y + CHART.radius} Q${x},${y} ${x + CHART.radius},${y} H${x + bar - CHART.radius} Q${x + bar},${y} ${x + bar},${y + CHART.radius} V${y + height} Z`} />}
-              {index % every === 0 && <text className="dash-tick" x={index * slot + slot / 2} y={CHART.height - 8} textAnchor="middle">{bucket.label}</text>}
+              {height > 0 && <path className={`dash-bar${hovered === index ? " on" : ""}`} d={`M${x},${y + height} V${y + CHART.radius} Q${x},${y} ${x + CHART.radius},${y} H${x + width - CHART.radius} Q${x + width},${y} ${x + width},${y + CHART.radius} V${y + height} Z`} />}
+              {index % every === 0 && <text className="dash-tick" x={index * slot + slot / 2} y={CHART.height - 8} textAnchor="middle">{bar.label}</text>}
             </g>
           );
         })}
@@ -110,8 +116,8 @@ function RevenueChart({ buckets }: { buckets: Bucket[] }) {
       <details className="dash-table">
         <summary>{d.asTable}</summary>
         <table>
-          <thead><tr><th>{d.period}</th><th>{d.orders}</th><th>{d.total}</th></tr></thead>
-          <tbody>{buckets.map((bucket, index) => <tr key={index}><td>{bucket.label}</td><td>{bucket.count}</td><td>{money(bucket.total)}</td></tr>)}</tbody>
+          <thead><tr><th>{d.period}</th>{columns.map((column) => <th key={column}>{column}</th>)}</tr></thead>
+          <tbody>{bars.map((bar, index) => <tr key={index}><td>{bar.label}</td>{bar.cells.map((cell, cellIndex) => <td key={cellIndex}>{cell}</td>)}</tr>)}</tbody>
         </table>
       </details>
     </section>
@@ -146,15 +152,30 @@ function topOf<T>(items: T[], nameOf: (item: T) => string, valueOf: (item: T) =>
   return [...totals].sort((a, b) => b[1] - a[1]).slice(0, TOP_COUNT);
 }
 
-// The business at a glance: what came in, how it compares, what sells, and what is waiting for an answer.
-export function AdminDashboard({ orders, messages, started }: DashboardProps) {
-  const { t, lang } = useShop();
+// Adds up the counters of one kind (pages, sources, devices) over the days.
+function totalsOf(days: VisitDay[], kind: "pages" | "sources" | "devices") {
+  const totals = new Map<string, number>();
+  for (const day of days) for (const [key, count] of Object.entries(day[kind])) totals.set(key, (totals.get(key) ?? 0) + count);
+  return [...totals].sort((a, b) => b[1] - a[1]);
+}
+
+// The business at a glance: who came, what came in, how it compares, what sells, and what is waiting for an answer.
+export function AdminDashboard({ orders, messages, started, visits }: DashboardProps) {
+  const { t, lang, nameOf } = useShop();
   const d = t.admin.dash;
   const [days, setDays] = useState(30);
 
+  // A page's name as the store knows it: the product, the category or the menu label.
+  const pageName = (page: string) => {
+    const product = productFromRoute(page);
+    const category = CATEGORIES.find((item) => item.id === page);
+    const named: Record<string, string> = { home: t.home, designer: t.designer, saved: t.saved, about: t.about, contact: t.contact, accessibility: t.accessibility, terms: t.terms, privacy: t.privacy, shipping: t.shipping, paid: t.paid.title };
+    return product ? nameOf(product) : category ? category[lang] : named[page] ?? page;
+  };
+
   const view = useMemo(() => {
     const to = startOfDay(Date.now()) + DAY_MS;
-    const first = Math.min(...orders.map((order) => Date.parse(order.createdAt)), to - DAY_MS);
+    const first = Math.min(...orders.map((order) => Date.parse(order.createdAt)), ...visits.map((day) => dayTime(day.day)), to - DAY_MS);
     const from = days === 0 ? startOfDay(first) : to - days * DAY_MS;
     const within = (time: string, start: number, end: number) => Date.parse(time) >= start && Date.parse(time) < end;
     const now = orders.filter((order) => within(order.createdAt, from, to));
@@ -163,6 +184,10 @@ export function AdminDashboard({ orders, messages, started }: DashboardProps) {
     const total = sum(now.map((order) => order.total));
     const totalBefore = sum(before.map((order) => order.total));
     const begun = started.filter((item) => within(item.time, from, to));
+    const visitsIn = (start: number, end: number) => visits.filter((day) => dayTime(day.day) >= start && dayTime(day.day) < end);
+    const counted = visitsIn(from, to);
+    const visitCount = sum(counted.map((day) => day.visits));
+    const devices = totalsOf(counted, "devices");
     return {
       now, total,
       average: now.length ? Math.round(total / now.length) : 0,
@@ -174,11 +199,32 @@ export function AdminDashboard({ orders, messages, started }: DashboardProps) {
       messages: messages.filter((message) => within(message.createdAt, from, to)).length,
       finished: begun.length ? Math.round((begun.filter((item) => item.done).length / begun.length) * 100) : null,
       begun: begun.length,
-      buckets: bucketsOf(now, from, to, lang),
+      revenue: barsOf(from, to, lang, (start, end, label) => {
+        const inside = now.filter((order) => within(order.createdAt, start, end));
+        const total = sum(inside.map((order) => order.total));
+        return { label, value: total, text: `${money(total)} · ${d.ordersCount(inside.length)}`, cells: [inside.length, money(total)] };
+      }),
+      visitBars: barsOf(from, to, lang, (start, end, label) => {
+        const inside = visitsIn(start, end);
+        const count = sum(inside.map((day) => day.visits));
+        const views = sum(inside.map((day) => day.views));
+        return { label, value: count, text: `${d.visitsCount(count)} · ${d.viewsCount(views)}`, cells: [count, views] };
+      }),
+      visits: visitCount,
+      views: sum(counted.map((day) => day.views)),
+      visitsDelta: days === 0 ? null : change(visitCount, sum(visitsIn(from - days * DAY_MS, from).map((day) => day.visits))),
+      conversion: percent(now.length, visitCount),
+      devices,
+      pages: totalsOf(counted, "pages").slice(0, TOP_COUNT),
+      sources: totalsOf(counted, "sources").slice(0, TOP_COUNT),
       products: topOf(now.flatMap((order) => order.lines), (line) => line.name, (line) => line.price * line.quantity),
       cities: topOf(now, (order) => order.address?.city.trim() ?? "", () => 1),
     };
-  }, [orders, messages, started, days, lang]);
+  }, [orders, messages, started, visits, days, lang, d]);
+
+  // The first day counted, so the store knows the counts start there and not before.
+  const countedSince = visits.length ? new Intl.DateTimeFormat(lang, { day: "numeric", month: "numeric", year: "numeric" }).format(dayTime(visits.at(-1)!.day)) : "";
+  const today = visits.find((day) => dayTime(day.day) === startOfDay(Date.now()))?.visits ?? 0;
 
   const waiting = [
     { label: d.unreadOrders, count: orders.filter((order) => !order.read).length, href: "/admin/orders" },
@@ -195,15 +241,16 @@ export function AdminDashboard({ orders, messages, started }: DashboardProps) {
       </div>
 
       <dl className="dash-tiles">
+        <Tile label={d.visits} value={String(view.visits)} delta={view.visitsDelta} note={d.today(today)} />
         <Tile label={d.total} value={money(view.total)} delta={view.deltas.total} />
-        <Tile label={d.orders} value={String(view.now.length)} delta={view.deltas.orders} />
+        <Tile label={d.orders} value={String(view.now.length)} delta={view.deltas.orders} note={view.visits ? d.conversion(view.conversion) : undefined} />
         <Tile label={d.average} value={money(view.average)} delta={view.deltas.average} />
         <Tile label={d.finished} value={view.finished === null ? "–" : `${view.finished}%`} note={d.ofStarted(view.begun)} />
         <Tile label={d.messages} value={String(view.messages)} />
       </dl>
 
       <div className="dash-grid">
-        <RevenueChart buckets={view.buckets} />
+        <BarChart wide title={d.revenue} bars={view.revenue} columns={[d.orders, d.total]} peak={d.peak(money(Math.max(...view.revenue.map((bar) => bar.value), 0)))} />
 
         <section className="dash-panel">
           <header className="dash-panel-head"><h2>{d.waiting}</h2></header>
@@ -218,6 +265,15 @@ export function AdminDashboard({ orders, messages, started }: DashboardProps) {
 
         <Ranking title={d.topProducts} empty={d.none} rows={view.products.map(([name, value]) => ({ name, value, label: money(value) }))} />
         <Ranking title={d.topCities} empty={d.none} rows={view.cities.map(([name, value]) => ({ name, value, label: d.ordersCount(value) }))} />
+
+        <BarChart
+          title={d.visitsTitle} bars={view.visitBars} columns={[d.visits, d.views]}
+          peak={`${d.visitsCount(view.visits)} · ${d.viewsCount(view.views)}`}
+          note={countedSince ? d.countedSince(countedSince) : d.notCounted}
+        />
+        <Ranking title={d.topPages} empty={d.none} rows={view.pages.map(([page, value]) => ({ name: pageName(page), value, label: d.viewsCount(value) }))} />
+        <Ranking title={d.sources} empty={d.none} rows={view.sources.map(([source, value]) => ({ name: d.sourceNames[source] ?? source, value, label: d.visitsCount(value) }))} />
+        <Ranking title={d.devices} empty={d.none} rows={view.devices.map(([device, value]) => ({ name: d.deviceNames[device] ?? device, value, label: d.visitsCount(value) }))} />
 
         <section className="dash-panel dash-wide">
           <header className="dash-panel-head"><h2>{d.latest}</h2><a href="/admin/orders">{d.allOrders}</a></header>

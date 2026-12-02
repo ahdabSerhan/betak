@@ -6,6 +6,7 @@ import { money } from "../lib/format";
 import { AdminDashboard } from "./AdminDashboard";
 import { listCheckouts, markHandled, type Checkout } from "../lib/checkouts";
 import { listMessages, markMessageRead, type Message } from "../lib/messages";
+import { listVisits, skipOwnVisits, type VisitDay } from "../lib/visits";
 import { addressLine, adminConfig, adminLogin, editOrder, importOrders, listOrders, markRead, type AdminStatus, type Order, type OrderEdit, type OrderLine } from "../lib/orders";
 import { parseOldOrders } from "../lib/oldOrders";
 import { AdminOrderSheet } from "./AdminOrderSheet";
@@ -431,6 +432,7 @@ export function AdminOrders({ page = "orders" }: { page?: AdminPage }) {
   const [editing, setEditing] = useState<Order | null>(null);
   const [viewing, setViewing] = useState<Order | null>(null);
   const [importNote, setImportNote] = useState("");
+  const [visits, setVisits] = useState<VisitDay[]>([]);
   const importRef = useRef<HTMLInputElement>(null);
 
   const signIn = useCallback((next: string) => {
@@ -461,6 +463,8 @@ export function AdminOrders({ page = "orders" }: { page?: AdminPage }) {
     setStatus("loading");
     const result = await listOrders(token);
     if (result.status === "signed-out") signIn("");
+    // The store's own browser stops counting as a visitor once it is signed in.
+    if (result.status === "ok") skipOwnVisits();
     setStatus(result.status);
     setOrders(result.orders);
   }, [token, signIn]);
@@ -494,6 +498,10 @@ export function AdminOrders({ page = "orders" }: { page?: AdminPage }) {
   useEffect(() => { load(); }, [load]);
   useEffect(() => { loadCheckouts(); }, [loadCheckouts]);
   useEffect(() => { loadMessages(); }, [loadMessages]);
+  // Visit counts are only on the dashboard; without them it still shows the rest.
+  useEffect(() => {
+    if (token && page === "dashboard") listVisits(token).then((result) => setVisits(result.days));
+  }, [token, page]);
 
   const onMessageRead = async (message: Message, read: boolean) => {
     setMessages((current) => current.map((item) => (item.id === message.id ? { ...item, read } : item)));
@@ -571,7 +579,7 @@ export function AdminOrders({ page = "orders" }: { page?: AdminPage }) {
         </div>
       )}
 
-      {token && page === "dashboard" && (status === "ok" ? <AdminDashboard orders={orders} messages={messages} started={tracked.map((item) => ({ time: item.time, done: DONE_STAGES.includes(item.stage), handled: item.handled }))} /> : <p className="muted">{status === "loading" ? a.messagesLoading : status === "not-allowed" ? a.notAllowed : a.error}</p>)}
+      {token && page === "dashboard" && (status === "ok" ? <AdminDashboard orders={orders} messages={messages} visits={visits} started={tracked.map((item) => ({ time: item.time, done: DONE_STAGES.includes(item.stage), handled: item.handled }))} /> : <p className="muted">{status === "loading" ? a.messagesLoading : status === "not-allowed" ? a.notAllowed : a.error}</p>)}
 
       {token && page === "products" && <AdminProducts token={token} />}
 

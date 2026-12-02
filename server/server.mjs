@@ -11,6 +11,7 @@ import { adminConfig, checkAdmin, passwordSignIn } from "./admin-auth.mjs";
 import { cleanEdit, cleanImport, cleanOrder, createOrderStore, linePrice, firestoreLocation } from "./orders.mjs";
 import { cleanMessage, createMessageStore } from "./messages.mjs";
 import { cleanCheckout, createCheckoutStore, validCheckoutId } from "./checkouts.mjs";
+import { cleanVisit, createVisitStore } from "./visits.mjs";
 import { alertsEnabled, messageAlert, sendAlert } from "./mail.mjs";
 import { orderMails, orderSheet } from "./order-sheet.mjs";
 import { cleanPhoto, cleanProduct, createCatalogStore, MAX_PHOTO_BYTES, nextProductId } from "./catalog.mjs";
@@ -83,6 +84,7 @@ const orders = createOrderStore({ getToken: accessToken, getProject: projectId }
 const messages = createMessageStore({ getToken: accessToken, getProject: projectId });
 const checkouts = createCheckoutStore({ getToken: accessToken, getProject: projectId });
 const catalogStore = createCatalogStore({ getToken: accessToken, getProject: projectId });
+const visits = createVisitStore({ getToken: accessToken, getProject: projectId });
 
 // A check that says when one visitor sent more than perHour forms in the last hour; more is a script filling the form.
 function hourlyLimit(perHour) {
@@ -101,6 +103,17 @@ const tooManyOrders = hourlyLimit(10);
 const tooManyMessages = hourlyLimit(5);
 // A draft is saved a couple of seconds after the customer stops typing, so a real checkout sends a few dozen at most.
 const tooManyDrafts = hourlyLimit(120);
+// Nobody reads 600 pages in an hour; past that it is a script.
+const tooManyViews = hourlyLimit(600);
+
+// A page view from the site's own script: answered at once, then added to the day's counts.
+async function handleVisit(request, response) {
+  const view = await readJson(request).then((input) => cleanVisit(input, request.headers["user-agent"]), () => null);
+  response.writeHead(204, { "cache-control": "no-store" });
+  response.end();
+  if (!view || tooManyViews(request)) return;
+  visits.add(view).catch((error) => console.error("Visit not counted:", error.message));
+}
 
 // Catalog prices by product id, written by the build, so an order's total never trusts the browser.
 const PRICES = existsSync(join(SITE_ROOT, "prices.json")) ? JSON.parse(readFileSync(join(SITE_ROOT, "prices.json"), "utf8")) : {};
@@ -544,6 +557,7 @@ async function handleAdmin(request, response, pathname) {
       await messages.setRead(messageMatch[1], Boolean((await readJson(request)).read));
       return sendJson(response, 200, { ok: true });
     }
+    if (pathname === "/api/admin/visits" && request.method === "GET") return sendJson(response, 200, { days: await visits.list() });
     if (pathname === "/api/admin/checkouts" && request.method === "GET") return sendJson(response, 200, { checkouts: await checkouts.list() });
     const checkoutMatch = pathname.match(/^\/api\/admin\/checkouts\/([a-f0-9]{32})$/);
     if (checkoutMatch && request.method === "PATCH") {
@@ -651,6 +665,7 @@ createServer((request, response) => {
   if (pathname === "/api/orders") return request.method === "POST" ? handleNewOrder(request, response) : sendJson(response, 405, { error: "Use POST" });
   const view = pathname.match(/^\/api\/orders\/(\d+)$/);
   if (view) return request.method === "GET" ? handleOrderView(response, view[1], url.searchParams.get("key") ?? "") : sendJson(response, 405, { error: "Use GET" });
+  if (pathname === "/api/visits") return request.method === "POST" ? handleVisit(request, response) : sendJson(response, 405, { error: "Use POST" });
   if (pathname === "/api/messages") return request.method === "POST" ? handleNewMessage(request, response) : sendJson(response, 405, { error: "Use POST" });
   const draft = pathname.match(/^\/api\/checkouts\/([a-f0-9]{32})$/);
   if (draft) return request.method === "PUT" ? handleCheckoutDraft(request, response, draft[1]) : sendJson(response, 405, { error: "Use PUT" });
