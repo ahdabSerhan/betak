@@ -1,5 +1,5 @@
-// Google Analytics 4 with its shop events: product views, add to cart, checkout started, and each order
-// with its number and value. It starts only when the server has a measurement ID and the visitor has
+// Google Analytics 4 and Google Tag Manager with the shop events: product views, add to cart, checkout started,
+// and each order with its number and value. They start only when the server has their IDs and the visitor has
 // accepted the cookie notice; until then events wait in a short queue.
 const CONSENT_KEY = "betak-cookies-accepted";
 const PENDING_ORDER_KEY = "betak.pending-order";
@@ -24,10 +24,14 @@ interface PendingOrder {
 }
 
 type Gtag = (...args: unknown[]) => void;
+type Params = Record<string, unknown>;
 
 let gtag: Gtag | null = null;
+// Whether the Google Tag Manager container is loaded; it reads the same shop events from the dataLayer.
+let tagManager = false;
+let started = false;
 let starting = false;
-const queue: unknown[][] = [];
+const queue: [string, Params][] = [];
 
 const consented = () => {
   try {
@@ -37,43 +41,67 @@ const consented = () => {
   }
 };
 
-// The measurement ID (e.g. "G-ABC123") the server was given, or "" when analytics is off.
-async function measurementId(): Promise<string> {
+// The IDs the server was given: the Analytics measurement ID (G-…) and the Tag Manager container (GTM-…).
+async function siteConfig(): Promise<{ analyticsId: string; gtmId: string }> {
   try {
     const response = await fetch("/api/site-config");
-    return response.ok ? String((await response.json()).analyticsId ?? "") : "";
+    const config = response.ok ? await response.json() : {};
+    return { analyticsId: String(config.analyticsId ?? ""), gtmId: String(config.gtmId ?? "") };
   } catch {
-    return "";
+    return { analyticsId: "", gtmId: "" };
   }
 }
 
-// Loads Google Analytics once. Called when the app opens and again when the cookie notice is accepted.
-export async function startAnalytics() {
-  if (gtag || starting || !consented()) return;
-  starting = true;
-  const id = await measurementId();
-  starting = false;
-  if (!/^G-[A-Z0-9]+$/.test(id)) return;
-
-  const layer = ((window as unknown as { dataLayer?: unknown[] }).dataLayer ??= []);
-  // Google's own snippet pushes the arguments object itself, so this does the same.
-  gtag = function () {
-    // eslint-disable-next-line prefer-rest-params
-    layer.push(arguments);
-  } as Gtag;
-  gtag("js", new Date());
-  gtag("config", id);
+function loadScript(src: string) {
   const script = document.createElement("script");
   script.async = true;
-  script.src = `https://www.googletagmanager.com/gtag/js?id=${id}`;
+  script.src = src;
   document.head.appendChild(script);
-  queue.splice(0).forEach((event) => gtag!(...event));
 }
 
-function track(name: string, params: Record<string, unknown>) {
-  const event = ["event", name, params];
-  if (gtag) gtag(...event);
-  else if (queue.length < MAX_QUEUE) queue.push(event);
+// Loads Google Analytics and the Tag Manager container once. Called when the app opens and again when the
+// cookie notice is accepted.
+export async function startAnalytics() {
+  if (started || starting || !consented()) return;
+  starting = true;
+  const { analyticsId, gtmId } = await siteConfig();
+  starting = false;
+  started = true;
+
+  const layer = ((window as unknown as { dataLayer?: unknown[] }).dataLayer ??= []);
+  if (/^G-[A-Z0-9]+$/.test(analyticsId)) {
+    // Google's own snippet pushes the arguments object itself, so this does the same.
+    gtag = function () {
+      // eslint-disable-next-line prefer-rest-params
+      layer.push(arguments);
+    } as Gtag;
+    gtag("js", new Date());
+    gtag("config", analyticsId);
+    loadScript(`https://www.googletagmanager.com/gtag/js?id=${analyticsId}`);
+  }
+  if (/^GTM-[A-Z0-9]+$/.test(gtmId)) {
+    // Google's standard Tag Manager snippet.
+    layer.push({ "gtm.start": Date.now(), event: "gtm.js" });
+    loadScript(`https://www.googletagmanager.com/gtm.js?id=${gtmId}`);
+    tagManager = true;
+  }
+  queue.splice(0).forEach(([name, params]) => send(name, params));
+}
+
+// One event to Analytics, and to Tag Manager in its own dataLayer shape (shop events under "ecommerce").
+function send(name: string, params: Params) {
+  gtag?.("event", name, params);
+  if (!tagManager) return;
+  const layer = (window as unknown as { dataLayer: unknown[] }).dataLayer;
+  if (!params.items) return void layer.push({ event: name, ...params });
+  // Google asks to clear the previous ecommerce object first, so one event's items never leak into the next.
+  layer.push({ ecommerce: null });
+  layer.push({ event: name, ecommerce: params });
+}
+
+function track(name: string, params: Params) {
+  if (started) send(name, params);
+  else if (queue.length < MAX_QUEUE) queue.push([name, params]);
 }
 
 const valueOf = (items: AnalyticsItem[]) => items.reduce((sum, item) => sum + item.price * item.quantity, 0);
