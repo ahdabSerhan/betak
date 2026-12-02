@@ -1074,6 +1074,16 @@ html.a11y-grayscale { filter: grayscale(1); }
 .paid-summary { display: grid; grid-template-columns: auto 1fr; gap: 8px 24px; margin: 0; padding: 20px 24px; border: 1px solid var(--line); border-radius: 12px; }
 .paid-summary dt { color: var(--muted); }
 .paid-summary dd { margin: 0; font-weight: 700; font-size: 1.15rem; }
+/* The whole order on the thank-you page, as the order email shows it; the sheet keeps its own light colours. */
+.order-view { background: #fff; color: #222; border: 1px solid var(--line); border-radius: 12px; padding: 16px 12px; overflow-x: auto; }
+.order-view img { max-width: none; }
+.paid-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+/* Printing the thank-you page prints only the order. */
+@media print {
+  body:has(.order-view) * { visibility: hidden; }
+  .order-view, .order-view * { visibility: visible; }
+  .order-view { position: absolute; inset-block-start: 0; inset-inline: 0; border: 0; padding: 0; }
+}
 /* Unfinished orders tab */
 .admin-intro { max-width: 80ch; margin-block: 16px 0; }
 .checkout-stage { min-width: 150px; }

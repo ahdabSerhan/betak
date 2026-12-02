@@ -1,7 +1,7 @@
 // Production server: serves the built site and the AI designer endpoint (Gemini on Vertex AI).
 // On Cloud Run it signs in as the service account, so there is no API key to manage.
 // Local run: npm run build && GOOGLE_CLOUD_PROJECT=<project> GOOGLE_ACCESS_TOKEN=$(gcloud auth print-access-token) npm start
-import { timingSafeEqual } from "node:crypto";
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { gzipSync } from "node:zlib";
@@ -339,14 +339,17 @@ async function handleNewOrder(request, response) {
     if (error) return sendJson(response, 400, { error });
     if (order.payWith === "card" && !cashier.paymentsEnabled()) return sendJson(response, 409, { error: "payments-off" });
     if (order.payWith === "card") order.payment = cashier.newPayment();
+    // The secret part of the address where the customer sees their own order on the site.
+    order.viewKey = randomBytes(16).toString("hex");
     const saved = await orders.add(order);
     // The checkout became an order; its draft is kept, marked with the order number. The order is saved either way.
     if (validCheckoutId(input?.checkoutId)) await checkouts.markOrdered(input.checkoutId, saved.number).catch((error) => console.error("Draft not marked:", error.message));
     // The emails go out before answering, since Cloud Run slows the CPU once a response is sent.
     await mailOrder(saved, request);
     // The total is the server's own, so the customer sees what the store will charge.
-    if (saved.payment) return sendJson(response, 201, { number: saved.number, total: saved.total, payUrl: await payPage(saved, input, request) });
-    sendJson(response, 201, { number: saved.number, total: saved.total });
+    const answer = { number: saved.number, total: saved.total, viewKey: saved.viewKey };
+    if (saved.payment) return sendJson(response, 201, { ...answer, payUrl: await payPage(saved, input, request) });
+    sendJson(response, 201, answer);
   } catch (error) {
     // The cart still sends the order on WhatsApp when this fails.
     console.error(error);
@@ -434,11 +437,26 @@ async function handleInvoice4uCallback(request, response, url) {
   }
 }
 
+// The customer's own order, as the order email shows it, for the thank-you page; the key in the address must match the order's.
+async function handleOrderView(response, number, key) {
+  try {
+    const order = await orders.get(number);
+    const expected = Buffer.from(order?.viewKey ?? "");
+    if (!order || expected.length === 0 || expected.length !== key.length || !timingSafeEqual(expected, Buffer.from(key))) {
+      return sendJson(response, 404, { error: "Unknown order" });
+    }
+    sendJson(response, 200, { number: order.number, total: order.total, payWith: order.payWith ?? "phone", html: orderSheet(order, "", { customer: true }) });
+  } catch (error) {
+    console.error(error);
+    sendJson(response, 502, { error: "Orders are unavailable right now." });
+  }
+}
+
 // The most old orders one import may bring in.
 const MAX_IMPORT = 500;
 
-// The payment token is only for UPay's report, so the orders page never sees it.
-const withoutToken = (order) => (order.payment ? { ...order, payment: { ...order.payment, token: undefined } } : order);
+// The payment token is only for UPay's report and the view key only for the customer, so the orders page sees neither.
+const withoutToken = ({ viewKey, ...order }) => (order.payment ? { ...order, payment: { ...order.payment, token: undefined } } : order);
 
 // The store's own admin page: list the orders, unfinished checkouts and contact messages, and mark them.
 async function handleAdmin(request, response, pathname) {
@@ -631,6 +649,8 @@ createServer((request, response) => {
   const { pathname } = url;
   if (pathname === "/api/designer") return request.method === "POST" ? handleDesigner(request, response) : sendJson(response, 405, { error: "Use POST" });
   if (pathname === "/api/orders") return request.method === "POST" ? handleNewOrder(request, response) : sendJson(response, 405, { error: "Use POST" });
+  const view = pathname.match(/^\/api\/orders\/(\d+)$/);
+  if (view) return request.method === "GET" ? handleOrderView(response, view[1], url.searchParams.get("key") ?? "") : sendJson(response, 405, { error: "Use GET" });
   if (pathname === "/api/messages") return request.method === "POST" ? handleNewMessage(request, response) : sendJson(response, 405, { error: "Use POST" });
   const draft = pathname.match(/^\/api\/checkouts\/([a-f0-9]{32})$/);
   if (draft) return request.method === "PUT" ? handleCheckoutDraft(request, response, draft[1]) : sendJson(response, 405, { error: "Use PUT" });

@@ -89,12 +89,23 @@ export interface Order extends Omit<NewOrder, "firstName" | "lastName" | "phone2
 }
 
 // Saves the order. A card order also gets the address of the secure payment page.
-export async function saveOrder(order: NewOrder): Promise<{ number: number; total: number; payUrl?: string } | null> {
+// The view key lets the customer open their own order on the thank-you page.
+export async function saveOrder(order: NewOrder): Promise<{ number: number; total: number; viewKey?: string; payUrl?: string } | null> {
   try {
     const response = await fetch("/api/orders", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(order) });
     if (!response.ok) return null;
     const answer = await response.json();
     return answer.number ? answer : null;
+  } catch {
+    return null;
+  }
+}
+
+// The customer's own order, as the order email shows it (an HTML page), or null when it cannot be read.
+export async function viewOrder(number: string, key: string): Promise<{ number: number; total: number; payWith: PayWith; html: string } | null> {
+  try {
+    const response = await fetch(`/api/orders/${encodeURIComponent(number)}?key=${encodeURIComponent(key)}`);
+    return response.ok ? response.json() : null;
   } catch {
     return null;
   }

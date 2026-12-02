@@ -6,10 +6,11 @@ import { isRoute, pathOf, routeOf, USES_PATHS } from "../lib/routes";
 const NAVIGATE_EVENT = "betak:navigate";
 const currentRoute = () => (USES_PATHS ? routeOf(window.location.pathname) : window.location.hash.slice(1) || "home");
 
-// Go to a page. Some embedded viewers block address changes, so the app is also told directly.
-export function navigate(route: string) {
+// Go to a page, optionally with a query such as "?order=5001". Some embedded viewers block address changes, so the app is also told directly.
+export function navigate(route: string, search = "") {
   try {
-    if (USES_PATHS) window.history.pushState(null, "", pathOf(route));
+    if (USES_PATHS) window.history.pushState(null, "", pathOf(route) + search);
+    else if (search) window.history.pushState(null, "", `${search}#${route}`);
     else window.location.hash = route;
   } catch {
     // The address bar could not change; the page still will.
