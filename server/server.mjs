@@ -635,8 +635,10 @@ createServer((request, response) => {
   const draft = pathname.match(/^\/api\/checkouts\/([a-f0-9]{32})$/);
   if (draft) return request.method === "PUT" ? handleCheckoutDraft(request, response, draft[1]) : sendJson(response, 405, { error: "Use PUT" });
   if (pathname.startsWith("/api/admin/")) return handleAdmin(request, response, pathname);
-  // The Google Analytics measurement ID (public by nature), set as GA_MEASUREMENT_ID on the server.
-  if (pathname === "/api/site-config") return sendJson(response, 200, { analyticsId: process.env.GA_MEASUREMENT_ID ?? "" });
+  // The Google Analytics measurement ID and Tag Manager container (public by nature): GA_MEASUREMENT_ID, GTM_CONTAINER_ID.
+  if (pathname === "/api/site-config") {
+    return sendJson(response, 200, { analyticsId: process.env.GA_MEASUREMENT_ID ?? "", gtmId: process.env.GTM_CONTAINER_ID ?? "" });
+  }
   if (pathname === "/api/payments/config") return sendJson(response, 200, cashier.paymentConfig());
   if (pathname === "/api/invoice4u/callback") return handleInvoice4uCallback(request, response, url);
   if (pathname === "/api/upay/ipn") return handlePaymentReport(request, response, url);
