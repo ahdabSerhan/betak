@@ -58,14 +58,15 @@ function itemRow(line, siteUrl) {
 }
 
 // The whole sheet as an HTML page, in the order's language.
-export function orderSheet(order, siteUrl) {
+// For the customer's own view after paying, a payment not yet reported reads just "credit card", since the report may still be on its way.
+export function orderSheet(order, siteUrl, { customer = false } = {}) {
   const lang = order.lang === "en" ? "en" : "he";
   const t = LABELS[lang];
   const address = order.address ?? {};
   const payment = order.payment;
   const when = new Date(order.createdAt).toLocaleString(lang === "he" ? "he-IL" : "en-GB", { timeZone: "Asia/Jerusalem", dateStyle: "short", timeStyle: "medium" });
   const paid = [
-    t.pay[paymentKey(order)] ?? t.pay.phone,
+    t.pay[customer && paymentKey(order) === "pending" ? "old-card" : paymentKey(order)] ?? t.pay.phone,
     payment?.reference && `${t.reference}: ${payment.reference}`,
     Number(payment?.payments) > 1 && `${t.installments}: ${payment.payments}`,
     order.oldStatus && `${t.oldStatus}: ${order.oldStatus}`,

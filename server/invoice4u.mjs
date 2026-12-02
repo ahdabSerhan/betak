@@ -54,7 +54,7 @@ export async function paymentUrl(order, siteUrl, choice) {
     Language: english ? "en" : "he",
     DocLanguage: english ? "en" : "he",
     // The thank-you page shows the order number and total.
-    ReturnUrl: `${siteUrl}/paid?order=${number}&total=${order.total.toFixed(2)}`,
+    ReturnUrl: `${siteUrl}/paid?order=${number}&total=${order.total.toFixed(2)}&key=${order.viewKey ?? ""}`,
     CallBackUrl: `${siteUrl}/api/invoice4u/callback?order=${number}&token=${order.payment.token}`,
     IsQaMode: QA,
     Platform: "betak.co.il",

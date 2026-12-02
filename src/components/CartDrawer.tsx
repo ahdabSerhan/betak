@@ -5,6 +5,7 @@ import { slotForProduct } from "../lib/designer";
 import { money, whatsappLink } from "../lib/format";
 import { addressLine, paymentConfig, saveOrder, type Address, type NewOrder, type PayChoice, type PaymentConfig, type PayWith } from "../lib/orders";
 import { href, productHref } from "../lib/routes";
+import { navigate } from "../hooks/useRoute";
 import { useShop, type CartLine } from "../state/ShopContext";
 import { PaymentDialog } from "./PaymentDialog";
 
@@ -175,6 +176,11 @@ export function CartDrawer() {
     if (whatsapp) {
       whatsapp.opener = null;
       whatsapp.location.href = link;
+      // While WhatsApp opens in its own tab, this tab shows the whole order, as the order email does.
+      if (saved?.viewKey) {
+        closeCart();
+        navigate("paid", `?order=${saved.number}&key=${saved.viewKey}`);
+      }
     } else {
       window.location.href = link;
     }
