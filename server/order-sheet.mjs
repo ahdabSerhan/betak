@@ -25,10 +25,11 @@ const LABELS = {
 };
 
 const escape = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
-const money = (amount) => `₪${Number(amount || 0).toLocaleString("en-US", { minimumFractionDigits: 2 })}`;
+// Whole shekels show no agorot, so the narrow phone columns stay on one line.
+const money = (amount) => `₪${Number(amount || 0).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
 const paymentKey = (order) => order.payment?.status ?? (order.source === "2all" && order.payWith === "card" ? "old-card" : "phone");
 
-const CELL = "padding:8px 10px;border-bottom:1px solid #e3e0da;vertical-align:top";
+const CELL = "padding:8px 6px;border-bottom:1px solid #e3e0da;vertical-align:top";
 const HEAD = `${CELL};background:#f5f3ef;font-size:13px;color:#555;white-space:nowrap`;
 
 // One row of the customer table; an empty value leaves the row out.
@@ -47,11 +48,11 @@ function designRows(line) {
 
 function itemRow(line, siteUrl) {
   const photo = photoOf(line, siteUrl);
-  const image = photo ? `<img src="${escape(photo)}" alt="" width="72" height="72" style="border-radius:6px;object-fit:cover;display:block">` : "";
+  const image = photo ? `<img src="${escape(photo)}" alt="" width="60" height="60" style="border-radius:6px;object-fit:cover;display:block">` : "";
   const sku = line.sku ? `<br><small style="color:#666">${escape(line.sku)}</small>` : "";
   // With design rows below, the item row has no line under it, so the two read as one item.
   const cell = designRows(line) ? CELL.replace("border-bottom:1px solid #e3e0da", "border-bottom:0") : CELL;
-  return `<tr><td style="${cell};width:72px">${image}</td><td style="${cell}">${escape(line.name)}${sku}</td>`
+  return `<tr><td style="${cell};width:60px">${image}</td><td style="${cell}">${escape(line.name)}${sku}</td>`
     + `<td style="${cell};white-space:nowrap">${money(line.price)}</td><td style="${cell}">${line.quantity}</td><td style="${cell};white-space:nowrap">${money(line.price * line.quantity)}</td></tr>`
     + designRows(line);
 }
@@ -69,9 +70,10 @@ export function orderSheet(order, siteUrl) {
     Number(payment?.payments) > 1 && `${t.installments}: ${payment.payments}`,
     order.oldStatus && `${t.oldStatus}: ${order.oldStatus}`,
   ].filter(Boolean).join(" · ");
-  return `<!doctype html><html lang="${lang}" dir="${lang === "he" ? "rtl" : "ltr"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(t.number)} ${order.number}</title></head>
+  const dir = lang === "he" ? "rtl" : "ltr";
+  const html = `<!doctype html><html lang="${lang}" dir="${dir}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(t.number)} ${order.number}</title></head>
 <body style="margin:0;padding:16px;background:#fff;color:#222;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5">
-<div style="max-width:640px;margin:0 auto">
+<div dir="${dir}" style="max-width:640px;margin:0 auto;direction:${dir};text-align:${dir === "rtl" ? "right" : "left"}">
 <h1 style="font-size:18px;text-align:center;margin:0 0 6px">${escape(t.number)} <span style="color:#c0392b">${order.number}</span></h1>
 <p style="text-align:center;font-weight:bold;margin:0 0 6px">${escape(t.thanks)} - ${escape(STORE_NAME[lang])}</p>
 <h2 style="font-size:16px;text-align:center;margin:14px 0 6px">${escape(t.items)}</h2>
@@ -91,6 +93,9 @@ ${[
   ].join("")}
 </table>
 </div></body></html>`;
+  // Mail apps such as Gmail drop the page's own direction, so every table and cell carries it too.
+  const align = dir === "rtl" ? "right" : "left";
+  return html.replaceAll("<table ", `<table dir="${dir}" `).replaceAll('<td style="', `<td style="text-align:${align};`);
 }
 
 // The two emails for a new order: one for the store (replies go to the customer) and one for the customer.
