@@ -79,7 +79,10 @@ export async function startAnalytics() {
     gtag("config", analyticsId);
     loadScript(`https://www.googletagmanager.com/gtag/js?id=${analyticsId}`);
   }
-  if (/^GTM-[A-Z0-9]+$/.test(gtmId)) {
+  // The page header may already load a Tag Manager container; it then gets the shop events and is not loaded twice.
+  const inHeader = Boolean(document.querySelector('script[src*="googletagmanager.com/gtm.js"]'));
+  if (inHeader) tagManager = true;
+  else if (/^GTM-[A-Z0-9]+$/.test(gtmId)) {
     // Google's standard Tag Manager snippet.
     layer.push({ "gtm.start": Date.now(), event: "gtm.js" });
     loadScript(`https://www.googletagmanager.com/gtm.js?id=${gtmId}`);
