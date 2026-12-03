@@ -79,7 +79,8 @@ function AddDialog({ inRoom, onPick, onClose }: { inRoom: Piece[]; onPick: (prod
         <h2>{t.addItem}</h2>
         <div className="chips">
           <button className="chip" aria-pressed={source === "cart"} onClick={() => setSource("cart")}>{t.fromCart} ({cartLines.length})</button>
-          {CATEGORIES.map((category) => (
+          {/* Rugs are not offered for a designed room. */}
+          {CATEGORIES.filter((category) => category.id !== "rugs").map((category) => (
             <button className="chip" aria-pressed={source === category.id} onClick={() => setSource(category.id)} key={category.id}>{category[lang]}</button>
           ))}
         </div>

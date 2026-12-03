@@ -45,20 +45,18 @@ export const BUDGETS: Record<RoomKey, BudgetRange> = {
 const SMALL_ROOM_SOFAS: ProductType[] = ["two", "three", "sofa", "lounge", "sofaotto"];
 const LARGE_ROOM_SOFAS: ProductType[] = ["corner", "cornerlux", "set32"];
 
-// Bigger rooms get more pieces; the first slot is the room's main piece.
+// Bigger rooms get more pieces; the first slot is the room's main piece. Rugs are not part of a designed room.
 export function roomSlots(room: RoomKey, size: RoomSize): Slot[] {
   const slots: Record<RoomKey, (Slot | false)[]> = {
     living: [
       { key: "sofa", category: "sofas", share: 5, types: size === "small" ? SMALL_ROOM_SOFAS : size === "large" ? LARGE_ROOM_SOFAS : undefined },
       { key: "tables", category: "sideboards", share: 3 },
       size !== "small" && { key: "armchair", category: "armchairs", share: 2 },
-      { key: "rug", category: "rugs", share: 0.5 },
     ],
     bedroom: [
       { key: "bed", category: "beds", share: 5, types: ["dbed", "bed"] },
       { key: "mattress", category: "mattresses", share: 3 },
       size !== "small" && { key: "ottoman", category: "beds", share: 1.5, types: ["bench", "ottoman"] },
-      size === "large" && { key: "rug", category: "rugs", share: 0.5 },
     ],
     dining: [
       { key: "table", category: "dining", share: 5, types: ["table", "diningset"] },

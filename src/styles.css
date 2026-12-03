@@ -759,6 +759,8 @@ header.site { background: rgba(255, 255, 255, .82); backdrop-filter: blur(14px) 
 .scene { container-type: size; }
 .scene-piece { translate: calc(var(--dx, 0) * 1cqw) calc(var(--dy, 0) * 1cqh); scale: var(--grow, 1); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; transition: filter .25s; }
 .scene-piece:active { cursor: grabbing; z-index: 7; }
+/* A piece grows from its feet, so they stay under the pointer while it is moved or resized. */
+.scene-piece { transform-origin: bottom center; }
 .scene-piece:hover, .scene-piece:focus-visible { scale: var(--grow, 1); }
 .at-main, .at-rug, .at-solo { translate: calc(-50% + var(--dx, 0) * 1cqw) calc(var(--dy, 0) * 1cqh); }
 
