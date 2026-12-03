@@ -59,6 +59,20 @@ function AnswerProducts({ pieces, onLeave }: { pieces: Piece[]; onLeave: () => v
   );
 }
 
+// The header's search box handed to eSentriX's search connector (search.js), which finds it and answers in it.
+export function EsentrixSearch() {
+  const { t } = useShop();
+  return (
+    <div className="head-search">
+      <form className="head-search-box" role="search" onSubmit={(event) => event.preventDefault()}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4a6.5 6.5 0 0 1 5.2 10.4l4.4 4.4-1.4 1.4-4.4-4.4A6.5 6.5 0 1 1 10.5 4Zm0 2a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9Z" /></svg>
+        <label className="sr-only" htmlFor="site-search">{t.search.label}</label>
+        <input id="site-search" type="search" data-esx-search placeholder={t.search.aiPlaceholder} autoComplete="off" />
+      </form>
+    </div>
+  );
+}
+
 // The search in the site header. Typing shows matching products at once; Enter asks the AI, which answers in a
 // container under the box with a short reply and the products as a grid, and takes follow-up questions there.
 // The questions and answers are the assistant's own conversation, so the floating chat shows them too.

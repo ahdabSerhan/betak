@@ -1,5 +1,6 @@
 import { CATEGORIES } from "../data/catalog";
-import { HeaderSearch } from "./HeaderSearch";
+import { EsentrixSearch, HeaderSearch } from "./HeaderSearch";
+import { esentrixEnabled } from "../lib/esentrix";
 import { useShop } from "../state/ShopContext";
 import { asset } from "../lib/asset";
 import { href } from "../lib/routes";
@@ -17,7 +18,7 @@ export function Header({ route }: { route: string }) {
               <img src={asset("img/logo.webp")} alt="Betak Furniture Design" />
             </a>
             <div className="tools">
-              <HeaderSearch route={route} />
+              {esentrixEnabled ? <EsentrixSearch /> : <HeaderSearch route={route} />}
               <a className="icon-btn" href={href("about")}>{t.about}</a>
               <a className="icon-btn" href={href("contact")}>{t.contact}</a>
               <a className="icon-btn" href={href("saved")}>♡ {t.saved} <span className="count">{saved.length}</span></a>

@@ -18,7 +18,8 @@ export function loadEsentrixWidget(lang: Lang) {
   const script = document.createElement("script");
   script.src = ESENTRIX.embedSrc;
   script.defer = true;
-  Object.assign(script.dataset, { esentrixAgent: "", api: ESENTRIX.api, store: ESENTRIX.storeId, storeName: ESENTRIX.storeName, lang });
+  // The agent, its buddy, and its search in the header's box (EsentrixSearch).
+  Object.assign(script.dataset, { esentrixAgent: "", api: ESENTRIX.api, store: ESENTRIX.storeId, storeName: ESENTRIX.storeName, lang, search: "on" });
   document.body.appendChild(script);
 }
 

@@ -145,8 +145,8 @@ export function buildRoom(room: RoomKey, size: RoomSize, budget: number, taste: 
   });
 }
 
-// One product alone in the room: what a product page shows, so the visitor sees just that piece.
-export const aloneInRoom = (product: Product): Piece[] => [{ slot: slotForProduct(product), product, quantity: 1 }];
+// "See it in the room" shows what the visitor asked about and nothing else: the product alone, in its own kind of place.
+export const pieceAlone = (product: Product): Piece[] => [{ slot: slotForProduct(product), product, quantity: 1 }];
 
 export const roomTotal = (pieces: Piece[]) => pieces.reduce((sum, piece) => sum + piece.product.price * piece.quantity, 0);
 

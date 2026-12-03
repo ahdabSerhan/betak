@@ -50,12 +50,16 @@ If the call fails, the chat still answers with the rule-based builder in `src/li
 
 ## Connecting the eSentriX agent
 
-The floating chat is built in (`src/components/AgentWidget.tsx`). To use the eSentriX agent instead:
+The floating chat, its buddy and the header search's AI are built in. `VITE_ESENTRIX_STORE` switches all three to
+eSentriX; unset, the site keeps its own.
 
-1. Sign Betak up in CommerceOS and copy its store id (Channels → Website shows it in the snippet as `data-store`).
-2. Put the id in `ESENTRIX.storeId` in `src/data/store.ts`.
-3. Build and deploy again. The site then loads eSentriX's `embed.js`, hides the built-in chat, and every
-   "ask the assistant" button and the home page prompt open the eSentriX widget.
+- Try it locally: `VITE_ESENTRIX_STORE=betak npm run dev`. To try eSentriX changes that are not deployed yet, run its
+  onboarding service locally (`core/onboarding/launch.sh`, port 8020) and add `VITE_ESENTRIX_SDK=http://localhost:8020`.
+- The site then loads eSentriX's `embed.js` (the chat and its buddy) and hides the built-in chat; every "ask the
+  assistant" button and the home page prompt open the eSentriX widget.
+- The header's search box is handed to eSentriX's search connector (`EsentrixSearch`, loaded with `data-search="on"`):
+  matches while typing, the agent's answer under the box, add all, the designed room and follow-up questions.
+- To publish it, set `VITE_ESENTRIX_STORE` for the build (it is read when the site is built, not on the server).
 
 ## Deploy to Google Cloud Run
 

@@ -8,10 +8,11 @@ export const STORE = {
 };
 
 // eSentriX agent widget (CommerceOS → Channels → Website).
-// Put Betak's store id here to replace the built-in chat with the eSentriX agent.
+// VITE_ESENTRIX_STORE=betak replaces the built-in chat, buddy and search AI with eSentriX's; unset keeps the site's own.
 export const ESENTRIX = {
-  storeId: "",
+  storeId: import.meta.env.VITE_ESENTRIX_STORE ?? "",
   storeName: "Betak",
-  embedSrc: "https://onboarding-service-230492521256.me-west1.run.app/sdk/embed.js",
+  // VITE_ESENTRIX_SDK points at another onboarding service, e.g. a local one while trying eSentriX changes.
+  embedSrc: `${import.meta.env.VITE_ESENTRIX_SDK ?? "https://onboarding-service-230492521256.me-west1.run.app"}/sdk/embed.js`,
   api: "https://core-backend-230492521256.me-west1.run.app",
 };
