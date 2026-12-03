@@ -177,7 +177,7 @@ export function Configurator({ product, design, rules, onChange, onReset, fabric
   };
 
   return (
-    <section className="config" aria-label={t.configTitle} data-buddy="configure">
+    <section className="config" aria-label={t.configTitle} data-buddy="configure" data-esentrix-spot="options" data-esentrix-say={t.agentSay.spot.configure}>
       <header className="config-head">
         <b>✦ {t.configTitle}</b>
         <button className="link small" onClick={onReset}>{t.configReset}</button>
