@@ -18,16 +18,19 @@ SOLID_ALPHA = 190
 STRAY_SHARE = 0.08
 # Glass pieces keep the model's soft alpha so the room shows through the glass.
 GLASS = {"2061"}
+# Photos with a large staged prop (a vase on a tray in front of the sofa) keep only the biggest piece.
+ONE_PIECE = {"1881"}
 
 
-def solidify(cut):
+def solidify(cut, one_piece=False):
     """Makes the piece fully opaque so the visitor's room never shows through a cushion."""
     rgba = np.asarray(cut).copy()
     piece = ndimage.binary_fill_holes(rgba[..., 3] >= SOLID_ALPHA)
     labels, count = ndimage.label(piece, structure=np.ones((3, 3)))
     if count:
         sizes = ndimage.sum(piece, labels, range(1, count + 1))
-        piece = np.isin(labels, np.flatnonzero(sizes >= STRAY_SHARE * sizes.max()) + 1)
+        keep = [int(np.argmax(sizes))] if one_piece else np.flatnonzero(sizes >= STRAY_SHARE * sizes.max())
+        piece = np.isin(labels, np.asarray(keep) + 1)
     edge = Image.fromarray((piece * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.7))
     rgba[..., 3] = np.asarray(edge)
     return Image.fromarray(rgba)
@@ -40,7 +43,7 @@ for product in sys.argv[2:] or sorted(aspects, key=int):
     photo = Image.open(os.path.join(ROOT, f"public/img/p{product}.webp")).convert("RGB")
     cut = remove(photo, session=session).convert("RGBA")
     if product not in GLASS:
-        cut = solidify(cut)
+        cut = solidify(cut, product in ONE_PIECE)
     box = cut.getchannel("A").getbbox()
     if not box:
         print(f"{product}: nothing found, kept the old cutout")
