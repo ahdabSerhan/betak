@@ -8,6 +8,8 @@
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
       gtag('js', new Date());
+      // Google's standard start event: Tag Manager's "Page View" triggers (and the tags on them) fire on it.
+      dataLayer.push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Betak Furniture</title>

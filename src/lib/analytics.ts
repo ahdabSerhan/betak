@@ -117,6 +117,9 @@ export const trackBeginCheckout = (items: AnalyticsItem[]) => track("begin_check
 export const trackPurchase = (number: number, total: number, items: AnalyticsItem[], payment: "phone" | "card") =>
   track("purchase", { transaction_id: String(number), currency: CURRENCY, value: total, payment_type: payment, items });
 
+// A message sent from the contact form: a lead, the event Google Ads can count as a conversion.
+export const trackLead = () => track("generate_lead", { currency: CURRENCY });
+
 // A press on any phone link is counted as a call, and on any WhatsApp link as a WhatsApp contact.
 // `place` is the page it happened on, so the store sees which pages bring calls.
 function trackContactClicks() {
