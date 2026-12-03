@@ -64,6 +64,8 @@ const between = (a: Point, b: Point) => ({ span: Math.hypot(b.x - a.x, b.y - a.y
 
 // Gives every piece its own spot: the preferred one, or the next free one.
 function arrange(pieces: Piece[]): Spot[] {
+  // A piece alone in the room (from its product page) stands in the middle; a rug stays on the floor.
+  if (pieces.length === 1) return [pieces[0].slot.key === "rug" ? "rug" : "main"];
   const taken = new Set<Spot>();
   return pieces.map((piece) => {
     const wanted = PREFERRED[piece.slot.key];
@@ -94,6 +96,8 @@ export function RoomScene({ pieces, photo, onSwap, onRemove, wheel = true }: Roo
   const [busy, setBusy] = useState(false);
   const gesture = useRef<Gesture | null>(null);
   const spots = arrange(pieces);
+  // One piece alone is drawn larger: a big piece fills more of the room than a small one.
+  const alone = pieces.length === 1 ? (PREFERRED[pieces[0].slot.key] === "main" ? "alone" : "alone small") : "";
 
   const placementOf = (id: number) => placements[id] ?? UNMOVED;
   const update = (id: number, change: Partial<Placement> | ((current: Placement) => Partial<Placement>)) =>
@@ -199,7 +203,7 @@ export function RoomScene({ pieces, photo, onSwap, onRemove, wheel = true }: Roo
   const zoom = (id: number, direction: 1 | -1) => update(id, (current) => ({ zoom: clamp(current.zoom + direction * ZOOM.step, ZOOM.min, ZOOM.max) }));
 
   return (
-    <div className={`scene ${busy ? "busy" : ""} ${photo ? "own" : ""}`} ref={scene} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
+    <div className={`scene ${busy ? "busy" : ""} ${photo ? "own" : ""} ${alone}`} ref={scene} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
       onContextMenu={(event) => event.preventDefault()}>
       {photo ? <img className="scene-photo" src={photo} alt="" draggable={false} /> : (
         <>

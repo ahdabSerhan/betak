@@ -718,6 +718,10 @@ header.site { background: rgba(255, 255, 255, .82); backdrop-filter: blur(14px) 
 .at-far-right { right: 30%; bottom: 30%; width: 13%; z-index: 1; }
 .at-rug { left: 50%; translate: -50% 0; bottom: 1%; width: 50%; z-index: 1; filter: none; opacity: .96; }
 .at-main.framed, .at-left.framed, .at-right.framed { width: 18%; }
+/* A product shown alone, from its own page. */
+.scene.alone .at-main { width: 64%; bottom: 10%; }
+.scene.alone.small .at-main { width: 32%; }
+.scene.alone .at-main.framed { width: 30%; }
 
 @media (max-width: 860px) {
   .laya-split { grid-template-columns: 1fr; }
