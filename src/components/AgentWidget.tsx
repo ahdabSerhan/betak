@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { CATEGORIES, type Product } from "../data/catalog";
 import { askAgent } from "../lib/agent";
-import { buildRoom, NO_TASTE, roomTotal, type Piece } from "../lib/designer";
+import { buildRoom, NO_TASTE, pieceAlone, roomTotal, type Piece } from "../lib/designer";
 import { navigate } from "../hooks/useRoute";
 import { pageKind } from "../lib/agentPages";
 import { smallScreen } from "../lib/motion";
@@ -116,11 +116,12 @@ export function AgentChat({ route, viewing, focus, onClose }: AgentChatProps) {
     navigate("designer");
   };
 
-  // The visitor's photo becomes the room; the current design (or a first living room) is placed in it.
+  // The visitor's photo becomes the room. On a product's page, or talking about one, only that product is placed in it;
+  // otherwise the current design (or a first living room).
   const onPhoto = (photo: string) => {
     setRoomPhoto(photo);
     setTurns([...turns, { role: "user", content: `📷 ${t.photoSent}` }, { role: "assistant", content: t.photoReply }]);
-    showInRoom(agentRoom ?? buildRoom("living", "medium", agentBrief.budget ?? DEFAULT_BUDGET, NO_TASTE));
+    showInRoom(about ? pieceAlone(about) : agentRoom ?? buildRoom("living", "medium", agentBrief.budget ?? DEFAULT_BUDGET, NO_TASTE));
   };
 
   // Opens the page the agent pointed to; on a phone the chat steps aside so the page is visible.

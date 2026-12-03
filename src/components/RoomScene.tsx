@@ -5,7 +5,7 @@ import type { Piece, SlotKey } from "../lib/designer";
 import { money, quantitySuffix } from "../lib/format";
 import { useShop } from "../state/ShopContext";
 
-type Spot = "main" | "left" | "right" | "front" | "far-left" | "far-right" | "rug";
+type Spot = "main" | "left" | "right" | "front" | "far-left" | "far-right" | "rug" | "solo";
 
 // How a piece was moved and resized by the visitor. x / y are fractions of the room's width and height.
 interface Placement {
@@ -57,6 +57,53 @@ const DEPTH_GROWTH = 0.9;
 // A piece pushed to the back wall never shrinks below this.
 const MIN_DEPTH_SCALE = 0.55;
 const RIGHT_BUTTON = 2;
+// How wide a piece standing alone on the visitor's photo is, as a share of the photo: a sofa fills the middle, a stool doesn't.
+const SOLO_WIDTH: Record<SlotKey, number> = {
+  sofa: 48, bed: 50, table: 40, sideboard: 40, mattress: 42,
+  armchair: 26, chairs: 30, tables: 22, ottoman: 20, rug: 62,
+};
+// The piece is lit like the photo: its brightness follows the room's, within these bounds, and a warm room tints it.
+const LIGHT = { base: 0.55, gain: 0.55, min: 0.75, max: 1.05 };
+const WARMTH = { gain: 0.6, max: 0.18 };
+// The photo is averaged at this size: enough for its overall light, quick to read.
+const SAMPLE = 24;
+
+interface Tone {
+  light: number;
+  warm: number;
+}
+
+// The overall light and warmth of the visitor's photo, so the furniture placed on it does not look pasted on.
+function useTone(photo: string | null | undefined): Tone | null {
+  const [tone, setTone] = useState<Tone | null>(null);
+  useEffect(() => {
+    setTone(null);
+    if (!photo) return;
+    const image = new Image();
+    image.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = SAMPLE;
+      const context = canvas.getContext("2d");
+      if (!context) return;
+      context.drawImage(image, 0, 0, SAMPLE, SAMPLE);
+      const pixels = context.getImageData(0, 0, SAMPLE, SAMPLE).data;
+      let red = 0, green = 0, blue = 0;
+      for (let at = 0; at < pixels.length; at += 4) {
+        red += pixels[at];
+        green += pixels[at + 1];
+        blue += pixels[at + 2];
+      }
+      const count = pixels.length / 4;
+      const luminance = (0.2126 * red + 0.7152 * green + 0.0722 * blue) / count / 255;
+      setTone({
+        light: clamp(LIGHT.base + LIGHT.gain * luminance, LIGHT.min, LIGHT.max),
+        warm: clamp(((red - blue) / count / 255) * WARMTH.gain, 0, WARMTH.max),
+      });
+    };
+    image.src = photo;
+  }, [photo]);
+  return tone;
+}
 
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
 const degrees = (radians: number) => (radians * 180) / Math.PI;
@@ -77,6 +124,8 @@ interface RoomSceneProps {
   pieces: Piece[];
   // The visitor's own room photo; without it a drawn room is shown.
   photo?: string | null;
+  // The products to show; the others keep their place in the room but are left out of the picture.
+  shown?: ReadonlySet<number>;
   onSwap: (index: number) => void;
   onRemove: (index: number) => void;
   // In the home page header the wheel is left to scroll the page.
@@ -86,7 +135,7 @@ interface RoomSceneProps {
 // An empty room with the chosen furniture in it.
 // Mouse: drag to move, wheel to zoom, Shift + wheel or right-drag to turn.
 // Touch: drag to move, pinch to zoom, twist two fingers to turn.
-export function RoomScene({ pieces, photo, onSwap, onRemove, wheel = true }: RoomSceneProps) {
+export function RoomScene({ pieces, photo, shown, onSwap, onRemove, wheel = true }: RoomSceneProps) {
   const { t, nameOf } = useShop();
   const scene = useRef<HTMLDivElement>(null);
   const [placements, setPlacements] = useState<Record<number, Placement>>({});
@@ -94,6 +143,10 @@ export function RoomScene({ pieces, photo, onSwap, onRemove, wheel = true }: Roo
   const [busy, setBusy] = useState(false);
   const gesture = useRef<Gesture | null>(null);
   const spots = arrange(pieces);
+  const tone = useTone(photo);
+  const visible = shown ? pieces.filter((piece) => shown.has(piece.product.id)).length : pieces.length;
+  // One piece on the visitor's photo stands front and centre, sized for what it is.
+  const alone = Boolean(photo) && visible === 1;
 
   const placementOf = (id: number) => placements[id] ?? UNMOVED;
   const update = (id: number, change: Partial<Placement> | ((current: Placement) => Partial<Placement>)) =>
@@ -199,7 +252,8 @@ export function RoomScene({ pieces, photo, onSwap, onRemove, wheel = true }: Roo
   const zoom = (id: number, direction: 1 | -1) => update(id, (current) => ({ zoom: clamp(current.zoom + direction * ZOOM.step, ZOOM.min, ZOOM.max) }));
 
   return (
-    <div className={`scene ${busy ? "busy" : ""} ${photo ? "own" : ""}`} ref={scene} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
+    <div className={`scene ${busy ? "busy" : ""} ${photo ? "own" : ""}`} ref={scene}
+      style={tone ? ({ "--photo-light": tone.light, "--photo-warm": tone.warm } as CSSProperties) : undefined} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
       onContextMenu={(event) => event.preventDefault()}>
       {photo ? <img className="scene-photo" src={photo} alt="" draggable={false} /> : (
         <>
@@ -211,15 +265,18 @@ export function RoomScene({ pieces, photo, onSwap, onRemove, wheel = true }: Roo
       )}
       {pieces.map((piece, index) => {
         const id = piece.product.id;
+        if (shown && !shown.has(id)) return null;
+        const spot: Spot = alone ? "solo" : spots[index];
         const cutout = cutoutOf(piece.product);
         const placement = placementOf(id);
         const kind = cutout ? "" : piece.slot.key === "rug" ? "flat" : "framed";
         const style = {
           "--dx": placement.x * 100, "--dy": placement.y * 100, "--grow": Math.max(MIN_DEPTH_SCALE, 1 + placement.y * DEPTH_GROWTH) * placement.zoom,
           "--turn": `${placement.turn}deg`, "--flip": placement.flipped ? -1 : 1, animationDelay: `${index * 140}ms`,
+          "--solo-width": `${SOLO_WIDTH[piece.slot.key]}%`,
         } as CSSProperties;
         return (
-          <div className={`scene-piece at-${spots[index]} ${kind} ${selected === id ? "selected" : ""}`} style={style} data-piece={id} role="button" tabIndex={0} aria-label={nameOf(piece.product)}
+          <div className={`scene-piece at-${spot} ${kind} ${piece.slot.key === "rug" ? "rug-piece" : ""} ${selected === id ? "selected" : ""}`} style={style} data-piece={id} role="button" tabIndex={0} aria-label={nameOf(piece.product)}
             onPointerDown={(event) => onPiecePointerDown(event, id)} onKeyDown={(event) => event.key === "Enter" && setSelected(id)} key={`${piece.slot.key}-${id}`}>
             <img src={cutout ?? piece.product.image} alt="" draggable={false} />
             <span className="scene-tag">

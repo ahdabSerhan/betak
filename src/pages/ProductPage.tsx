@@ -1,4 +1,4 @@
-import { roomAround } from "../lib/designer";
+import { pieceAlone } from "../lib/designer";
 import { trackViewItem } from "../lib/analytics";
 import { lazy, Suspense, useState, type PointerEvent, useEffect } from "react";
 import { Configurator, DesignSummary } from "../components/Configurator";
@@ -248,7 +248,7 @@ export function ProductPage({ product }: { product: Product }) {
           {fabricAlert}
           <div className="buy">
             <a className="btn wa grow" href={whatsappLink(question)} target="_blank" rel="noopener">{t.ask}</a>
-            <button type="button" className="btn ghost grow" onClick={() => showInRoom(roomAround(product))}>✦ {t.seeInRoom}</button>
+            <button type="button" className="btn ghost grow" onClick={() => showInRoom(pieceAlone(product))}>✦ {t.seeInRoom}</button>
           </div>
         </div>
       </div>

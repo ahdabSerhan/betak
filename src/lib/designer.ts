@@ -145,16 +145,8 @@ export function buildRoom(room: RoomKey, size: RoomSize, budget: number, taste: 
   });
 }
 
-// A furnished room built around one product: the room it belongs in, with that product in its place.
-export function roomAround(product: Product): Piece[] {
-  const own = slotForProduct(product);
-  const room = ROOM_KEYS.find((key) => roomSlots(key, "medium").some((slot) => slot.key === own.key)) ?? "living";
-  const pieces = buildRoom(room, "medium", BUDGETS[room].initial, { liked: [product], skipped: [] });
-  const place = pieces.findIndex((piece) => piece.slot.key === own.key);
-  // A product no room template has a place for joins the living room as an extra piece.
-  if (place === -1) return [...pieces, { slot: own, product, quantity: 1 }];
-  return pieces.map((piece, index) => (index === place ? { ...piece, product } : piece));
-}
+// "See it in the room" shows what the visitor asked about and nothing else: the product alone, in its own kind of place.
+export const pieceAlone = (product: Product): Piece[] => [{ slot: slotForProduct(product), product, quantity: 1 }];
 
 export const roomTotal = (pieces: Piece[]) => pieces.reduce((sum, piece) => sum + piece.product.price * piece.quantity, 0);
 

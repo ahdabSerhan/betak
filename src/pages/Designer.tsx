@@ -124,6 +124,13 @@ export function Designer() {
   const compared = new Set(roomSlots(brief.room, size).flatMap(candidates)).size;
   const lineName = (piece: Piece) => nameOf(piece.product) + quantitySuffix(piece.quantity);
   const main = mainPiece(pieces);
+  // On the visitor's own photo only the pieces they pick stand in it: the room's main piece at first.
+  const [inPhoto, setInPhoto] = useState<number[] | null>(null);
+  useEffect(() => setInPhoto(null), [roomPhoto]);
+  // Picks of pieces that have since left the room drop out; with none left, the main piece shows again.
+  const picked = (inPhoto ?? []).filter((id) => pieces.some((piece) => piece.product.id === id));
+  const shownInPhoto = new Set(picked.length ? picked : [(main ?? pieces[0])?.product.id].filter((id): id is number => id !== undefined));
+  const togglePhoto = (id: number) => setInPhoto(shownInPhoto.has(id) ? [...shownInPhoto].filter((shown) => shown !== id) : [...shownInPhoto, id]);
   const sofa = main?.slot.key === "sofa" ? main : undefined;
   const fit = checkFit(pieces, brief, sofaWidth);
   const fitText = fit && { fits: t.fitOk, tight: t.fitTight, tooWide: t.fitTooWide }[fit.kind](fit.amount);
@@ -228,8 +235,8 @@ export function Designer() {
         </header>
 
         {view === "room" ? (
-          <div className="studio-scene" data-buddy="room">
-            <RoomScene pieces={pieces} photo={roomPhoto} onSwap={setSwapping} onRemove={removePiece} />
+          <div className="studio-scene" data-buddy="room" data-esentrix-spot="room" data-esentrix-say={t.agentSay.spot.room}>
+            <RoomScene pieces={pieces} photo={roomPhoto} shown={roomPhoto ? shownInPhoto : undefined} onSwap={setSwapping} onRemove={removePiece} />
             {/* The upload sits on the room itself, where the photo will appear. */}
             <PhotoButton className="scene-upload" label={t.photoUpload} onPhoto={setRoomPhoto}>📷 {roomPhoto ? t.photoChange : t.photoDesign}</PhotoButton>
           </div>
@@ -251,7 +258,7 @@ export function Designer() {
         <p className="muted small">{t.disclaimer}</p>
       </section>
 
-      <aside className="studio-side" data-buddy="choices">
+      <aside className="studio-side" data-buddy="choices" data-esentrix-spot="choices" data-esentrix-say={t.agentSay.spot.choices}>
         <div className="config">
           <header className="config-head">
             <b>✦ {t.studioTitle}</b>
@@ -270,6 +277,10 @@ export function Designer() {
                 <li key={piece.product.id}>
                   <span>{lineName(piece)}</span>
                   <span className="price">{money(piece.product.price * piece.quantity)}</span>
+                  {roomPhoto && (
+                    <button className={`chip ${shownInPhoto.has(piece.product.id) ? "on" : ""}`} aria-pressed={shownInPhoto.has(piece.product.id)}
+                      onClick={() => togglePhoto(piece.product.id)}>📷 {t.inMyPhoto}</button>
+                  )}
                   <button className="chip" onClick={() => setSwapping(index)}>{t.swap}</button>
                   <button className="chip" onClick={() => removePiece(index)} aria-label={`${t.remove}: ${lineName(piece)}`}>✕</button>
                 </li>
