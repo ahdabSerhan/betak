@@ -1,5 +1,5 @@
 import { keepWheel } from "../lib/motion";
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { cutoutOf } from "../data/cutouts";
 import type { Piece, SlotKey } from "../lib/designer";
 import { money, quantitySuffix } from "../lib/format";
@@ -50,7 +50,11 @@ const SPARE: Spot[] = ["left", "right", "front", "far-left", "far-right"];
 const UNMOVED: Placement = { x: 0, y: 0, zoom: 1, turn: 0, flipped: false };
 // A press that moves less than this many pixels is a click (select), not a drag.
 const CLICK_SLOP = 6;
-const ZOOM = { min: 0.4, max: 2.6, step: 0.15 };
+const ZOOM = { min: 0.4, max: 2.6, step: 0.08 };
+// The arrow keys nudge a selected piece by this share of the room; with Shift by the larger one.
+const NUDGE = { fine: 0.004, coarse: 0.03 };
+const TURN_STEP = 5;
+const ARROWS: Record<string, Point> = { ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 }, ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 } };
 const WHEEL = { zoom: 0.0015, turn: 0.15 };
 // Pieces dragged toward the viewer grow a little, as they would in a real room.
 const DEPTH_GROWTH = 0.9;
@@ -250,6 +254,23 @@ export function RoomScene({ pieces, photo, shown, onSwap, onRemove, wheel = true
   }, [wheel]);
 
   const zoom = (id: number, direction: 1 | -1) => update(id, (current) => ({ zoom: clamp(current.zoom + direction * ZOOM.step, ZOOM.min, ZOOM.max) }));
+  const turn = (id: number, direction: 1 | -1) => update(id, (current) => ({ turn: current.turn + direction * TURN_STEP }));
+  const reset = (id: number) => setPlacements(({ [id]: _, ...rest }) => rest);
+
+  // Keyboard fine-tuning of the selected piece: arrows move it, + / - resize it, [ / ] turn it.
+  const onPieceKeyDown = (event: KeyboardEvent<HTMLDivElement>, id: number) => {
+    if (event.key === "Enter") return setSelected(id);
+    const arrow = ARROWS[event.key];
+    const step = event.shiftKey ? NUDGE.coarse : NUDGE.fine;
+    if (arrow) update(id, (current) => ({ x: clamp(current.x + arrow.x * step, -1, 1), y: clamp(current.y + arrow.y * step, -1, 1) }));
+    else if (event.key === "+" || event.key === "=") zoom(id, 1);
+    else if (event.key === "-") zoom(id, -1);
+    else if (event.key === "]") turn(id, 1);
+    else if (event.key === "[") turn(id, -1);
+    else return;
+    event.preventDefault();
+    setSelected(id);
+  };
 
   return (
     <div className={`scene ${busy ? "busy" : ""} ${photo ? "own" : ""}`} ref={scene}
@@ -271,13 +292,14 @@ export function RoomScene({ pieces, photo, shown, onSwap, onRemove, wheel = true
         const placement = placementOf(id);
         const kind = cutout ? "" : piece.slot.key === "rug" ? "flat" : "framed";
         const style = {
-          "--dx": placement.x * 100, "--dy": placement.y * 100, "--grow": Math.max(MIN_DEPTH_SCALE, 1 + placement.y * DEPTH_GROWTH) * placement.zoom,
+          "--dx": placement.x * 100, "--dy": placement.y * 100, // On the visitor's own photo the depth is unknown, so only the visitor's zoom sets the size.
+          "--grow": (photo ? 1 : Math.max(MIN_DEPTH_SCALE, 1 + placement.y * DEPTH_GROWTH)) * placement.zoom,
           "--turn": `${placement.turn}deg`, "--flip": placement.flipped ? -1 : 1, animationDelay: `${index * 140}ms`,
           "--solo-width": `${SOLO_WIDTH[piece.slot.key]}%`,
         } as CSSProperties;
         return (
           <div className={`scene-piece at-${spot} ${kind} ${piece.slot.key === "rug" ? "rug-piece" : ""} ${selected === id ? "selected" : ""}`} style={style} data-piece={id} role="button" tabIndex={0} aria-label={nameOf(piece.product)}
-            onPointerDown={(event) => onPiecePointerDown(event, id)} onKeyDown={(event) => event.key === "Enter" && setSelected(id)} key={`${piece.slot.key}-${id}`}>
+            onPointerDown={(event) => onPiecePointerDown(event, id)} onKeyDown={(event) => onPieceKeyDown(event, id)} key={`${piece.slot.key}-${id}`}>
             <img src={cutout ?? piece.product.image} alt="" draggable={false} />
             <span className="scene-tag">
               <b>{nameOf(piece.product)}{quantitySuffix(piece.quantity)}</b>
@@ -288,8 +310,10 @@ export function RoomScene({ pieces, photo, shown, onSwap, onRemove, wheel = true
               <span className="scene-tools" onPointerDown={(event) => event.stopPropagation()}>
                 <button onClick={() => zoom(id, -1)} aria-label={t.zoomOut}>−</button>
                 <button onClick={() => zoom(id, 1)} aria-label={t.zoomIn}>+</button>
-                <button onClick={() => update(id, { turn: placement.turn + 15 })} aria-label={t.rotate}>⟳</button>
+                <button onClick={() => turn(id, -1)} aria-label={t.rotateBack}>⟲</button>
+                <button onClick={() => turn(id, 1)} aria-label={t.rotate}>⟳</button>
                 <button onClick={() => update(id, { flipped: !placement.flipped })}>{t.flip}</button>
+                <button onClick={() => reset(id)}>{t.resetPlace}</button>
                 <button onClick={() => onSwap(index)}>{t.swap}</button>
                 <button className="danger" onClick={() => { setSelected(null); onRemove(index); }}>{t.remove}</button>
               </span>
