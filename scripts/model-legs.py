@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-# Tidies a sofa model made by models3d.py: keeps only the sofa, gives it four matching wooden legs and centres it.
+# Tidies a sofa model made by models3d.py: keeps only the sofa, gives it four matching wooden legs, cleans the cushions and centres it.
+# Run it on the model straight from models3d.py, not on one it has already tidied.
 # TRELLIS.2 builds the model from one photo, so it also models the coffee table and vase in that photo,
 # and it has to guess the back legs, which come out as odd wedges. The new legs copy the front legs in the photo.
 #   pip install trimesh shapely mapbox_earcut scipy
@@ -7,7 +8,7 @@
 import sys
 import numpy as np
 import trimesh
-from PIL import ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 from scipy.spatial import cKDTree
 from shapely.geometry import Polygon
 
@@ -28,6 +29,13 @@ BASE_COLOR = (120, 108, 94)
 PAINT_HEIGHT = 0.14
 PAINT_REACH = (0.15, 0.11)
 FABRIC_LIGHT = 110
+# The photo's cushions are cream; between the arms and above this height they are repainted that colour.
+CUSHION_HEIGHT = 0.15
+SEAT_TOP = 0.185
+SEAT_EDGE = 0.1
+CUSHION = np.array([226, 214, 196])
+ARM_WIDTH = 0.09
+BACK_DEPTH = 0.06
 
 
 def srgb_to_linear(value):
@@ -79,6 +87,31 @@ def cover_old_legs(mesh, floor, corners):
     mesh.visual.material.baseColorTexture = image
 
 
+def clean_cushions(mesh, floor, x_range, z_range):
+    # TRELLIS.2 smudged the cushions grey and black; repaint them cream, keeping only soft shading from the old texture.
+    image = mesh.visual.material.baseColorTexture.convert("RGB")
+    size = np.array(image.size)
+    triangles = mesh.visual.uv[mesh.faces] * size
+    triangles[..., 1] = size[1] - triangles[..., 1]
+    center, normal = mesh.triangles_center, mesh.face_normals
+    # Between the arms, above the seat and behind its front edge, but not the seat itself or the sofa's outer back.
+    height = center[:, 1] - floor
+    cushions = ((height > CUSHION_HEIGHT) & (center[:, 2] < z_range[1] - SEAT_EDGE)
+                & ~((height < SEAT_TOP) & (normal[:, 1] > 0.7))
+                & (center[:, 0] > x_range[0] + ARM_WIDTH) & (center[:, 0] < x_range[1] - ARM_WIDTH)
+                & ~((normal[:, 2] < -0.6) & (center[:, 2] < z_range[0] + BACK_DEPTH)))
+    mask = Image.new("L", image.size)
+    draw = ImageDraw.Draw(mask)
+    for triangle in triangles[cushions]:
+        draw.polygon([tuple(p) for p in triangle], fill=255, outline=255, width=2)
+    inside = np.asarray(mask) > 0
+    pixels = np.asarray(image).astype(float)
+    light = np.asarray(image.convert("L").filter(ImageFilter.GaussianBlur(6))).astype(float)
+    shade = 0.8 + 0.2 * np.clip(light / 190, 0, 1)
+    pixels[inside] = CUSHION * shade[inside, None]
+    mesh.visual.material.baseColorTexture = Image.fromarray(pixels.astype(np.uint8))
+
+
 def bottom(mesh, level):
     # A flat bottom in the shade of the fabric, so the cut sofa is closed from below.
     section = mesh.section(plane_origin=[0, level, 0], plane_normal=[0, 1, 0])
@@ -115,6 +148,7 @@ def main(path):
     mesh.remove_unreferenced_vertices()
     mesh = mesh.slice_plane([0, floor + CUT, 0], [0, 1, 0])
     cover_old_legs(mesh, floor, corners)
+    clean_cushions(mesh, floor, (x_min, x_max), (z_min, z_max))
     base = bottom(mesh, floor + CUT)
 
     # Four matching legs on the ends of the arms, standing on the old floor.
