@@ -8,7 +8,7 @@ import { productHref } from "../lib/routes";
 import { QuickView } from "../components/QuickView";
 import { RoomScene } from "../components/RoomScene";
 import { CATEGORIES, productsIn, type CategoryId, type Product } from "../data/catalog";
-import { alternatives, BUDGETS, buildRoom, candidates, ROOM_KEYS, roomSlots, roomTotal, slotForProduct, tasteDeck, type Piece, type RoomKey, type Taste } from "../lib/designer";
+import { alternatives, BUDGETS, buildRoom, candidates, complements, ROOM_KEYS, roomSlots, roomTotal, slotForProduct, tasteDeck, type Piece, type RoomKey, type Taste } from "../lib/designer";
 import { areaOf, checkFit, DEPTH_RANGE, footprint, layout, mainPiece, sizeOf, SOFA_WIDTH_RANGE, WALL_RANGE, type RoomDimensions } from "../lib/measure";
 import { money, quantitySuffix, whatsappLink } from "../lib/format";
 import { useShop } from "../state/ShopContext";
@@ -166,6 +166,15 @@ export function Designer() {
     setPieces([...pieces, { slot: slotForProduct(product), product, quantity: 1 }]);
     setAdding(false);
   };
+  const matching = useMemo(() => complements(pieces), [pieces]);
+  // Trying a matching piece: it replaces the piece of its kind in the room, or joins the room when there is none.
+  const tryPiece = (product: Product) => {
+    const slot = slotForProduct(product);
+    const at = pieces.findIndex((piece) => piece.slot.key === slot.key);
+    setPieces(at >= 0 ? pieces.map((piece, index) => (index === at ? { ...piece, product } : piece)) : [...pieces, { slot, product, quantity: 1 }]);
+    // On the visitor's own photo it shows up next to what is already there.
+    if (roomPhoto) setInPhoto([...shownInPhoto, product.id]);
+  };
   const keepLook = () => {
     pieces.forEach((piece) => addToCart(piece.product.id, piece.quantity));
     openCart();
@@ -244,6 +253,7 @@ export function Designer() {
         </header>
 
         {view === "room" ? (
+          <>
           <div className="studio-scene" data-buddy="room" data-esentrix-spot="room" data-esentrix-say={t.agentSay.spot.room}>
             <RoomScene pieces={pieces} photo={roomPhoto} shown={roomPhoto ? shownInPhoto : undefined} onSwap={setSwapping} onView={(index) => setViewing(pieces[index].product)} onRemove={removePiece} />
             {/* The upload sits on the room itself, where the photo will appear. */}
@@ -251,6 +261,22 @@ export function Designer() {
             {/* With their own photo up, the visitor can always go back to the store's room. */}
             {roomPhoto && <button className="scene-upload scene-back" onClick={() => setRoomPhoto(null)}>↩ {t.photoBack}</button>}
           </div>
+          {/* Pieces that go with what is in the room; a tap shows one in the room. */}
+          {matching.length > 0 && (
+            <section className="studio-match" aria-label={t.goesWith}>
+              <h2>{t.goesWith}</h2>
+              <div className="match-rail">
+                {matching.map((product) => (
+                  <button className="match-card" onClick={() => tryPiece(product)} title={t.tryInRoom} key={product.id}>
+                    <img src={product.image} alt="" loading="lazy" />
+                    <span>{nameOf(product)}</span>
+                    <b className="price">{money(product.price)}</b>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+          </>
         ) : (
           <div className="plan-sheet">
             <FloorPlanDrawing room={brief} title={t.rooms[brief.room][0]} placed={layout(pieces, brief, sofaWidth)} />
@@ -292,7 +318,6 @@ export function Designer() {
                     <button className={`chip ${shownInPhoto.has(piece.product.id) ? "on" : ""}`} aria-pressed={shownInPhoto.has(piece.product.id)}
                       onClick={() => togglePhoto(piece.product.id)}>📷 {t.inMyPhoto}</button>
                   )}
-                  <button className="chip" onClick={() => setViewing(piece.product)} aria-label={`${t.realPhoto}: ${lineName(piece)}`}>📷 {t.realPhoto}</button>
                   <button className="chip" onClick={() => setSwapping(index)}>{t.swap}</button>
                   <button className="chip" onClick={() => removePiece(index)} aria-label={`${t.remove}: ${lineName(piece)}`}>✕</button>
                 </li>

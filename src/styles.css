@@ -920,6 +920,13 @@ header.site { background: rgba(255, 255, 255, .82); backdrop-filter: blur(14px) 
 .studio-room { display: grid; gap: 14px; justify-items: center; text-align: center; position: sticky; top: 140px; }
 .studio-head { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; text-align: start; }
 .studio-head h1 { font: 600 24px var(--body); }
+/* The rail of matching pieces under the room: scrolls sideways. */
+.studio-match { width: 100%; display: grid; gap: 8px; text-align: start; }
+.studio-match h2 { font: 600 16px var(--body); }
+.match-rail { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x proximity; padding-block: 4px 12px; scrollbar-width: thin; }
+.match-card { flex: 0 0 132px; display: grid; gap: 4px; padding: 6px; text-align: start; font-size: 13px; background: #fff; border: 1px solid var(--rule); border-radius: 10px; cursor: pointer; scroll-snap-align: start; }
+.match-card:hover, .match-card:focus-visible { border-color: var(--gold, #b8862b); }
+.match-card img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 6px; }
 .studio-back { display: inline-block; margin-block-end: 6px; font-weight: 600; }
 .studio-side .config-cards button { justify-items: start; text-align: start; gap: 2px; }
 .studio-side .measure { width: 100%; }
@@ -933,9 +940,9 @@ header.site { background: rgba(255, 255, 255, .82); backdrop-filter: blur(14px) 
 .studio-pieces { display: grid; gap: 14px; padding: 20px; background: var(--pale); }
 .studio-pieces h3 { font: 500 15px var(--body); letter-spacing: .08em; }
 .studio-pieces .list { background: #fff; padding: 6px 14px; }
-.studio-pieces .list li { align-items: center; flex-wrap: wrap; gap: 8px; border-bottom: 1px solid var(--rule); padding-block: 8px; }
+.studio-pieces .list li { align-items: center; gap: 8px; border-bottom: 1px solid var(--rule); padding-block: 8px; }
 .studio-pieces .list li:last-child { border-bottom: 0; }
-.studio-pieces .list li span:first-child { flex: 1 1 100%; }
+.studio-pieces .list li span:first-child { flex: 1; }
 .studio-pieces a.chip { text-decoration: none; }
 @media (max-width: 900px) {
   .studio { grid-template-columns: 1fr; }
