@@ -116,6 +116,10 @@ export function Designer() {
   useEffect(() => {
     if (agentRoom) setPieces(agentRoom);
   }, [agentRoom]);
+  // And the assistant always knows the room on screen, so "the sofa" means this room's sofa.
+  useEffect(() => {
+    if (pieces !== agentRoom) setAgentRoom(pieces);
+  }, [pieces]);
   useEffect(() => setBrief((current) => ({ ...current, ...agentBrief })), [agentBrief]);
 
   const size = sizeOf(brief);
@@ -240,6 +244,8 @@ export function Designer() {
             <RoomScene pieces={pieces} photo={roomPhoto} shown={roomPhoto ? shownInPhoto : undefined} onSwap={setSwapping} onRemove={removePiece} />
             {/* The upload sits on the room itself, where the photo will appear. */}
             <PhotoButton className="scene-upload" label={t.photoUpload} onPhoto={setRoomPhoto}>📷 {roomPhoto ? t.photoChange : t.photoDesign}</PhotoButton>
+            {/* With their own photo up, the visitor can always go back to the store's room. */}
+            {roomPhoto && <button className="scene-upload scene-back" onClick={() => setRoomPhoto(null)}>↩ {t.photoBack}</button>}
           </div>
         ) : (
           <div className="plan-sheet">

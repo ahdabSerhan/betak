@@ -1,7 +1,12 @@
 // The store's AI agent: sends the chat to the AI model and turns its answer into product suggestions.
 import { PRODUCTS, productById, type Product } from "../data/catalog";
+import colours from "../data/colors.json";
 import { cutoutOf } from "../data/cutouts";
 import { detailsOf, POLICIES } from "../data/details";
+import fabrics from "../data/fabrics.json";
+import { catalogsFor } from "../data/fabrics";
+import { isMattress, rulesFor } from "./custom";
+import { colourName } from "./colours";
 import { TEXT, type Lang } from "../i18n/text";
 import { agentPagesText, describePage, isAgentPage } from "./agentPages";
 import { buildRoom, roomTotal, slotForProduct, type Piece, type RoomKey } from "./designer";
@@ -45,11 +50,22 @@ const MAX_PIECES = 6;
 const MAX_QUANTITY = 8;
 const MAX_SEARCH_RESULTS = 12;
 
+// The size lines of a product's specs (length, width, depth, height, diameter, other sizes), in cm.
+const SIZE_SPEC = /^(length|width|depth|height|diameter|seat height|size|more sizes|mattress)/i;
+const sizesOf = (product: Product) => detailsOf(product, "en").specs.filter((spec) => SIZE_SPEC.test(spec)).join("; ");
+// The colours read from the product's photo: its main colour and, when there is one, its legs or frame.
+const PRODUCT_COLOURS: Record<string, string[] | undefined> = colours.products;
+const coloursOf = (product: Product) => (PRODUCT_COLOURS[product.id] ?? []).map((hex) => colourName(hex)).join(" with ");
+// Like the product page: every upholstered piece can be made in the fabrics it offers (all of them when its photos show none).
+const fabricsOf = (product: Product) => (rulesFor(product) && !isMattress(product) ? catalogsFor(product).map((catalog) => catalog.id).join(",") : "");
+const catalogLine = (product: Product) =>
+  [product.id, product.category, product.name.en, product.name.he, product.price, coloursOf(product), sizesOf(product), fabricsOf(product)].join("|");
 // Like the designer, the agent offers pieces that can be shown standing in the room (any rug works).
-const catalogLine = (product: Product) => `${product.id}|${product.category}|${product.name.en}|${product.name.he}|${product.price}`;
 const CATALOG = PRODUCTS.filter((product) => product.category === "rugs" || cutoutOf(product)).map(catalogLine).join("\n");
 // Search looks through every product, also those that cannot be shown standing in a room.
 const FULL_CATALOG = PRODUCTS.map(catalogLine).join("\n");
+// Every fabric colour the store offers, by its code on the fabric chart, with a name and the colour measured from the chart's photo.
+const FABRICS = fabrics.catalogs.map((catalog) => `${catalog.id}: ${catalog.swatches.map((swatch) => `${swatch.code} ${colourName(swatch.color)} ${swatch.color}`).join(", ")}`).join("\n");
 
 // What the store says about one product, for the AI.
 function productFacts(product: Product): string[] {
@@ -62,13 +78,15 @@ function productFacts(product: Product): string[] {
 }
 
 function instructions({ pieces, budget, dimensions, lang, viewing, route, search }: AgentContext): string {
-  const current = pieces.map((piece) => `${piece.product.id} x${piece.quantity}`).join(", ") || "none";
+  const current = pieces.map((piece) => `${piece.product.id} ${piece.product.name.en} x${piece.quantity}`).join(", ") || "none";
   return [
     "You are the sales and interior design assistant of Betak, a furniture store in Israel. You help visitors find furniture, answer questions and design rooms, using only Betak's catalog. Your name is \"המעצב של ביתאק\" (in English: the Betak Designer).",
-    "Catalog, one product per line as id|category|English name|Hebrew name|price in ILS:",
+    "Catalog, one product per line as id|category|English name|Hebrew name|price in ILS|colours in its photo|sizes in cm|fabric catalogs it can be made in:",
     search ? FULL_CATALOG : CATALOG,
+    "Fabric catalogs, one per line as catalog id: code name measured-colour, ...:",
+    FABRICS,
     search ? `The visitor typed this into the site's search box. Find the products that best match it (up to ${MAX_SEARCH_RESULTS}), best match first, and say in one sentence why they fit.` : "",
-    `Products suggested so far (product id x quantity): ${current}. Budget for a room: ${budget} ILS.`,
+    `Products in the visitor's room so far (product id, name x quantity): ${current}. Budget for a room: ${budget} ILS.`,
     `The room is ${dimensions.wall} m along its main wall and ${dimensions.depth} m deep, unless the visitor gives other measurements.`,
     viewing ? `The visitor is looking at product ${viewing.id} (${viewing.name.en}) right now.` : "",
     ...(viewing ? productFacts(viewing) : []),
@@ -85,7 +103,12 @@ function instructions({ pieces, budget, dimensions, lang, viewing, route, search
     "- Match what the visitor describes: room type, size, colours, mood, who lives there.",
     "- Size the room to its measurements: under 15 square metres take 2 or 3 pieces and no corner sofa; over 25 take more. Leave an 80 cm walkway.",
     "- Answer questions about the product the visitor is looking at from its description and specs above. Never invent details or customer reviews; for reviews, point to the store's Google reviews.",
-    "- For anything the catalog and the delivery notes do not cover (stock, fabrics, exact dates), say the store will confirm on WhatsApp.",
+    "- Sizes: answer from the product's sizes above. When a size is not listed, say the store will confirm it.",
+    "- \"This\", \"it\" or \"the sofa\" (the table, the bed...) mean the product the visitor is looking at, or else that kind of piece in their room above.",
+    "- Colours: a product's colours are what it looks like in its photo. A product with fabric catalogs can be made in any colour of those catalogs: name the codes (e.g. RADO-7) that fit what the visitor asks for. Asked which colours there are, give the colour families with a few codes each and say how many colours the catalogs hold; never just send them to WhatsApp for colours. The colour names are approximate and the measured colours come from a photo, so they look darker than the fabric; use both to judge. Upholstered pieces without catalogs can be ordered in other colours; the store confirms which.",
+    "- Complete the look: when the visitor is interested in a product (looks at it, asks about it or wants to buy it), also suggest 1 or 2 products from other categories that go with it, and say in one short sentence why. Sofa or corner sofa: a coffee table, a TV unit or sideboard set, a rug, an armchair. Bed: a mattress of its size, a dresser or an ottoman. Dining table: 4 or 6 chairs, a sideboard. Armchair: a coffee table or a rug. Mattress: a bed of its size. Put the product and the suggestions in \"pieces\". Do not repeat a suggestion the visitor turned down.",
+    "- What goes with what: match sizes (a coffee table about half to two thirds of the sofa's length; a rug wider than the sofa) and colours. Light neutral sofas (white, cream, beige, light grey) go with natural wood, walnut, black metal or marble and one accent colour; dark or colourful sofas (anthracite, navy, green, petrol, burgundy) with light wood, white or marble and a light rug; keep one wood tone in a room; a rug a shade lighter or darker than the sofa, not the same.",
+    "- For anything the catalog and the delivery notes do not cover (stock, exact dates), say the store will confirm on WhatsApp.",
     `- Write to the visitor in their language (default: ${lang === "he" ? "Hebrew" : "English"}), warm and brief: 2 or 3 sentences.`,
     "- When a page of the site answers the visitor better (all the beds, the shipping policy, the terms, the room designer), set \"page\" to its key so they get a button to it. Do not link to the page they are already on.",
     "Answer with one JSON object and nothing else:",
