@@ -116,6 +116,10 @@ export function Designer() {
   useEffect(() => {
     if (agentRoom) setPieces(agentRoom);
   }, [agentRoom]);
+  // And the assistant always knows the room on screen, so "the sofa" means this room's sofa.
+  useEffect(() => {
+    if (pieces !== agentRoom) setAgentRoom(pieces);
+  }, [pieces]);
   useEffect(() => setBrief((current) => ({ ...current, ...agentBrief })), [agentBrief]);
 
   const size = sizeOf(brief);
