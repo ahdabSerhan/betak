@@ -267,7 +267,7 @@ export function Designer() {
               <h2>{t.goesWith}</h2>
               <div className="match-rail">
                 {matching.map((product) => (
-                  <button className="match-card" onClick={() => tryPiece(product)} aria-label={`${t.tryInRoom}: ${nameOf(product)}`} key={product.id}>
+                  <button className="match-card" onClick={() => tryPiece(product)} title={t.tryInRoom} key={product.id}>
                     <img src={product.image} alt="" loading="lazy" />
                     <span>{nameOf(product)}</span>
                     <b className="price">{money(product.price)}</b>
