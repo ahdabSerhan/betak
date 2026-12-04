@@ -7,3 +7,5 @@ export { ACCESSIBILITY } from "../data/accessibility";
 export { PRIVACY } from "../data/privacy";
 export { SHIPPING } from "../data/shipping";
 export { TERMS } from "../data/terms";
+export { STORE } from "../data/store";
+export { TEXT } from "../i18n/text";

@@ -4,7 +4,7 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
-import { gzipSync } from "node:zlib";
+import { createGzip, gzipSync } from "node:zlib";
 import { extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { adminConfig, checkAdmin, passwordSignIn } from "./admin-auth.mjs";
@@ -18,6 +18,7 @@ import { cleanPhoto, cleanProduct, createCatalogStore, MAX_PHOTO_BYTES, nextProd
 import * as invoice4u from "./invoice4u.mjs";
 import { cleanDraft, cleanNotes, MAX_DRAFT_PHOTOS, writerPrompt } from "./product-writer.mjs";
 import { shoppingFeed } from "./shopping-feed.mjs";
+import { BRAND, breadcrumbs, clip, escapeHtml, headTags, itemList, productData, sitemapEntry } from "./seo.mjs";
 import * as upay from "./upay.mjs";
 
 const PORT = Number(process.env.PORT ?? 8080);
@@ -185,27 +186,23 @@ function currentPrice(productId) {
 }
 const priceOf = (productId, size) => linePrice(currentPrice(productId), SIZE_PRICES[productId], size);
 
-const escapeHtml = (text) => String(text).replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[char]);
 
 // The page of a product the store changed or added, written from the live catalog so search engines
 // read its current name, price and text. The app then starts on top of it as on every page.
 function productPage(product) {
   const url = `${PUBLIC_URL}${product.path}`;
-  const summary = product.description.he[0] ?? `${product.name.he} מבית רהיטי ביתאק.`;
-  const data = {
-    "@context": "https://schema.org", "@type": "Product", name: product.name.he, description: summary,
-    image: product.photos.map((photo) => `${PUBLIC_URL}${photo}`), sku: product.sku || String(product.id),
-    brand: { "@type": "Brand", name: "רהיטי ביתאק" },
-    offers: { "@type": "Offer", url, priceCurrency: "ILS", price: product.price, availability: "https://schema.org/InStock" },
-  };
-  const head = [
-    `<title>${escapeHtml(product.name.he)} | רהיטי ביתאק</title>`,
-    `<meta name="description" content="${escapeHtml(summary)}" />`,
-    `<link rel="canonical" href="${url}" />`,
-    `<meta property="og:title" content="${escapeHtml(product.name.he)}" />`,
-    `<meta property="og:image" content="${PUBLIC_URL}${product.photos[0]}" />`,
-    `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>`,
-  ].join("\n    ");
+  const summary = product.description.he[0] ?? `${product.name.he} מבית ${BRAND}.`;
+  const photos = product.photos.map((photo) => `${PUBLIC_URL}${photo}`);
+  const head = headTags({
+    title: `${product.name.he} | ${BRAND}`,
+    description: clip(`${summary} משלוחים מהירים לכל הארץ.`),
+    url,
+    image: photos[0],
+    data: [
+      productData({ name: product.name.he, description: summary, photos, sku: product.sku || String(product.id), price: product.price, url, category: product.categoryName }),
+      breadcrumbs([[`${PUBLIC_URL}/`, BRAND], [`${PUBLIC_URL}/${product.category}`, product.categoryName], [url, product.name.he]]),
+    ],
+  });
   const body = [
     `<p><a href="/">דף הבית</a> / <a href="/${product.category}">${escapeHtml(product.categoryName)}</a></p>`,
     `<h1>${escapeHtml(product.name.he)}</h1>`,
@@ -242,14 +239,16 @@ const onTemplate = (head, body) => PAGE_TEMPLATE.replace(/<title>[^<]*<\/title>/
 function categoryPage(category, products) {
   const url = `${PUBLIC_URL}/${category.id}`;
   const cheapest = Math.min(...products.map((product) => product.price));
-  const description = `${category.h1} מבית רהיטי ביתאק: ${products.length} דגמים, החל מ-${cheapest.toLocaleString("en-US")} ₪. משלוחים מהירים לכל הארץ.`;
-  const head = [
-    `<title>${escapeHtml(category.h1)} | רהיטי ביתאק</title>`,
-    `<meta name="description" content="${escapeHtml(description)}" />`,
-    `<link rel="canonical" href="${url}" />`,
-    `<meta property="og:title" content="${escapeHtml(category.h1)}" />`,
-    products[0] ? `<meta property="og:image" content="${PUBLIC_URL}${products[0].photos[0]}" />` : "",
-  ].filter(Boolean).join("\n    ");
+  const head = headTags({
+    title: `${category.h1} | ${BRAND}`,
+    description: clip(`${category.h1} מבית ${BRAND}: ${products.length} דגמים, החל מ-${cheapest.toLocaleString("en-US")} ₪. משלוחים מהירים לכל הארץ.`),
+    url,
+    image: products[0] && `${PUBLIC_URL}${products[0].photos[0]}`,
+    data: [
+      breadcrumbs([[`${PUBLIC_URL}/`, BRAND], [url, category.he]]),
+      itemList(products.map((product) => `${PUBLIC_URL}${product.path}`)),
+    ],
+  });
   const list = products.map((product) => `<li><a href="${product.path}">${escapeHtml(product.name.he)}</a> – ${product.price.toLocaleString("en-US")} ₪</li>`).join("");
   return onTemplate(head, `<h1>${escapeHtml(category.h1)}</h1><ul>${list}</ul>`);
 }
@@ -286,7 +285,7 @@ async function serveLiveCatalog(pathname, request, response) {
     // The built sitemap, without hidden products and with the products the store added.
     const hidden = changed.filter((record) => record.hidden).map((record) => `/product/${record.id}-`);
     const built = readFileSync(join(SITE_ROOT, "sitemap.xml"), "utf8").split("\n").filter((line) => !hidden.some((start) => line.includes(start)));
-    const added = (await liveCatalog()).filter((product) => !product.hidden && !PRICES[product.id]).map((product) => `  <url><loc>${PUBLIC_URL}${product.path}</loc></url>`);
+    const added = (await liveCatalog()).filter((product) => !product.hidden && !PRICES[product.id]).map((product) => sitemapEntry(`${PUBLIC_URL}${product.path}`, product.photos.map((photo) => `${PUBLIC_URL}${photo}`)));
     sendText(response, CONTENT_TYPES[".xml"], built.join("\n").replace("</urlset>", `${added.join("\n")}\n</urlset>`));
     return true;
   }
@@ -647,7 +646,7 @@ function redirect(response, location) {
   response.end();
 }
 
-function serveFile(urlPath, response) {
+function serveFile(urlPath, request, response) {
   // normalize() collapses "..", so a request can never leave the site folder.
   const requested = join(SITE_ROOT, normalize(decodeURIComponent(urlPath)));
   const inside = requested.startsWith(SITE_ROOT);
@@ -663,9 +662,16 @@ function serveFile(urlPath, response) {
   }
   // Vite fingerprints everything in assets/, so those files can be cached for a year.
   const cache = urlPath.startsWith("/assets/") ? "public, max-age=31536000, immutable" : "public, max-age=300";
-  response.writeHead(200, { "content-type": CONTENT_TYPES[extname(file)] ?? "application/octet-stream", "cache-control": cache });
-  createReadStream(file).pipe(response);
+  const type = CONTENT_TYPES[extname(file)] ?? "application/octet-stream";
+  // Text files (the app's code, styles, pages, sitemap) are sent compressed: about a third of the size, so pages open faster.
+  const gzip = COMPRESSIBLE.test(type) && String(request.headers["accept-encoding"] ?? "").includes("gzip");
+  response.writeHead(200, { "content-type": type, "cache-control": cache, vary: "accept-encoding", ...(gzip ? { "content-encoding": "gzip" } : {}) });
+  if (request.method === "HEAD") return response.end();
+  const stream = createReadStream(file);
+  (gzip ? stream.pipe(createGzip()) : stream).pipe(response);
 }
+
+const COMPRESSIBLE = /^(text\/|application\/(json|xml)|image\/svg)/;
 
 createServer((request, response) => {
   const url = new URL(request.url, "http://localhost");
@@ -710,5 +716,5 @@ function servePage(request, response, url) {
     response.writeHead(200, { "content-type": CONTENT_TYPES[".html"], "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" });
     return createReadStream(join(SITE_ROOT, "index.html")).pipe(response);
   }
-  serveFile(pathname, response);
+  serveFile(pathname, request, response);
 }

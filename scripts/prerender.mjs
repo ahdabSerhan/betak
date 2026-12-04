@@ -4,49 +4,28 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ACCESSIBILITY, CATEGORIES, PRIVACY, SHIPPING, TERMS, PRODUCTS, TYPE_NAMES, detailsOf, pathOf, productRoute, productsIn, sizeExtraTable } from "../seo-build/entry.js";
+import { ACCESSIBILITY, CATEGORIES, PRIVACY, SHIPPING, STORE, TERMS, TEXT, PRODUCTS, TYPE_NAMES, detailsOf, pathOf, productRoute, productsIn, sizeExtraTable } from "../seo-build/entry.js";
+import { BRAND, BRAND_EN, SITEMAP_OPEN, breadcrumbs as crumbs, clip, escapeHtml as escape, headTags, itemList, productData, sitemapEntry } from "../server/seo.mjs";
 
 const SITE_URL = (process.env.SITE_URL ?? "https://betak.co.il").replace(/\/$/, "");
 const DIST = join(dirname(fileURLToPath(import.meta.url)), "../dist");
-const BRAND = "רהיטי ביתאק";
 const HOME_TITLE = "עולם שלם של רהיטים במחירים משתלמים - רהיטי ביתאק";
 const DELIVERY = "משלוחים מהירים לכל הארץ.";
-const DESCRIPTION_LENGTH = 155;
 
 const template = readFileSync(join(DIST, "index.html"), "utf8");
 
-const escape = (text) => String(text).replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[char]);
 const absolute = (path) => (path.startsWith("http") ? path : `${SITE_URL}${path.startsWith("/") ? "" : "/"}${path}`);
 const shekels = (price) => `${price.toLocaleString("en-US")} ₪`;
-const clip = (text) => (text.length <= DESCRIPTION_LENGTH ? text : `${text.slice(0, DESCRIPTION_LENGTH - 1).replace(/\s+\S*$/, "")}…`);
 const link = (route, text) => `<a href="${pathOf(route)}">${escape(text)}</a>`;
-const jsonLd = (data) => `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>`;
 
 // The menu every page carries, so search engines can follow links to all categories.
 const menu = `<nav>${link("home", BRAND)} · ${CATEGORIES.map((category) => link(category.id, category.he)).join(" · ")} · ${link("designer", "עצבו חדר")}</nav>`;
 
-const breadcrumbs = (items) => ({
-  "@context": "https://schema.org",
-  "@type": "BreadcrumbList",
-  itemListElement: items.map(([route, name], index) => ({ "@type": "ListItem", position: index + 1, name, item: absolute(pathOf(route)) })),
-});
+const breadcrumbs = (items) => crumbs(items.map(([route, name]) => [absolute(pathOf(route)), name]));
 
-function writePage({ route, title, description, image, body, data = [], index = true }) {
+function writePage({ route, title, description, image, body, data = [], index = true, photos = [] }) {
   const url = absolute(pathOf(route));
-  const head = [
-    `<title>${escape(title)}</title>`,
-    `<meta name="description" content="${escape(description)}" />`,
-    `<link rel="canonical" href="${url}" />`,
-    index ? "" : `<meta name="robots" content="noindex" />`,
-    `<meta property="og:type" content="website" />`,
-    `<meta property="og:site_name" content="${BRAND}" />`,
-    `<meta property="og:locale" content="he_IL" />`,
-    `<meta property="og:title" content="${escape(title)}" />`,
-    `<meta property="og:description" content="${escape(description)}" />`,
-    `<meta property="og:url" content="${url}" />`,
-    image ? `<meta property="og:image" content="${absolute(image)}" />` : "",
-    ...data.map(jsonLd),
-  ].filter(Boolean).join("\n    ");
+  const head = headTags({ title, description, url, image: image && absolute(image), index, data });
 
   const html = template
     .replace(/<title>[^<]*<\/title>/, head)
@@ -54,7 +33,7 @@ function writePage({ route, title, description, image, body, data = [], index = 
   const file = route === "home" ? join(DIST, "index.html") : join(DIST, pathOf(route), "index.html");
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, html);
-  return { url, index };
+  return { url, index, photos: photos.map(absolute) };
 }
 
 const productLine = (product) => `<li>${link(productRoute(product), product.name.he)} – ${shekels(product.price)}</li>`;
@@ -78,17 +57,17 @@ function productPage(product) {
       details.specs.length ? `<ul>${details.specs.map((spec) => `<li>${escape(spec)}</li>`).join("")}</ul>` : "",
       details.photos.map((photo, index) => `<img src="${photo}" alt="${escape(product.name.he)}${index ? ` ${index + 1}` : ""}" width="600" height="600" />`).join(""),
     ].join(""),
+    photos: details.photos,
     data: [
-      {
-        "@context": "https://schema.org",
-        "@type": "Product",
+      productData({
         name: product.name.he,
-        image: details.photos.map(absolute),
         description: summary,
+        photos: details.photos.map(absolute),
         sku: product.sku || String(product.id),
-        brand: { "@type": "Brand", name: BRAND },
-        offers: { "@type": "Offer", url: absolute(pathOf(route)), priceCurrency: "ILS", price: product.price, availability: "https://schema.org/InStock" },
-      },
+        price: product.price,
+        url: absolute(pathOf(route)),
+        category: category.he,
+      }),
       breadcrumbs([["home", BRAND], [category.id, category.he], [route, product.name.he]]),
     ],
   });
@@ -103,7 +82,7 @@ function categoryPage(category) {
     description: clip(`${category.h1.he} מבית ${BRAND}: ${products.length} דגמים, החל מ-${shekels(cheapest)}. ${DELIVERY}`),
     image: products[0]?.image,
     body: `<h1>${escape(category.h1.he)}</h1><ul>${products.map(productLine).join("")}</ul>`,
-    data: [breadcrumbs([["home", BRAND], [category.id, category.he]])],
+    data: [breadcrumbs([["home", BRAND], [category.id, category.he]]), itemList(products.map((product) => absolute(pathOf(productRoute(product)))))],
   });
 }
 
@@ -117,6 +96,39 @@ function statementPage(route, description, statement) {
   });
 }
 
+// Who the store is, for Google's knowledge panel and the site name shown in results. An online store:
+// the old site lists no shop address (only a P.O. box), and a local business without an address is not valid.
+function storeData() {
+  // "054-6938334" in international form: +972-54-6938334.
+  const digits = STORE.phone.replace(/\D/g, "");
+  const phone = `+972-${digits.slice(1, 3)}-${digits.slice(3)}`;
+  return [
+    {
+      "@context": "https://schema.org",
+      "@type": "OnlineStore",
+      "@id": `${SITE_URL}/#store`,
+      name: BRAND,
+      alternateName: BRAND_EN,
+      url: `${SITE_URL}/`,
+      logo: absolute("/img/logo.webp"),
+      image: absolute("/img/hero1.webp"),
+      telephone: phone,
+      email: STORE.email,
+      areaServed: { "@type": "Country", name: "Israel" },
+      sameAs: [STORE.instagram, STORE.facebook],
+      contactPoint: { "@type": "ContactPoint", contactType: "customer service", telephone: phone, email: STORE.email, availableLanguage: ["he", "en"] },
+    },
+    { "@context": "https://schema.org", "@type": "WebSite", name: BRAND, alternateName: [BRAND_EN, "ביתאק"], url: `${SITE_URL}/`, inLanguage: "he", publisher: { "@id": `${SITE_URL}/#store` } },
+  ];
+}
+
+const contactBody = () => [
+  "<h1>צור קשר</h1>",
+  `<p>טלפון: <a href="tel:${STORE.phone}">${STORE.phone}</a></p>`,
+  `<p>וואטסאפ: <a href="https://wa.me/${STORE.whatsapp}">${STORE.phone}</a></p>`,
+  `<p>מייל: <a href="mailto:${STORE.email}">${STORE.email}</a></p>`,
+].join("");
+
 const pages = [
   writePage({
     route: "home",
@@ -124,13 +136,13 @@ const pages = [
     description: clip(`${BRAND}: ${CATEGORIES.map((category) => category.he).join(", ")} במחירים משתלמים, ועיצוב חדר בעזרת בינה מלאכותית. ${DELIVERY}`),
     image: "/img/hero1.webp",
     body: `<h1>${escape(HOME_TITLE)}</h1><ul>${PRODUCTS.filter((product) => product.featured).map(productLine).join("")}</ul>`,
-    data: [{ "@context": "https://schema.org", "@type": "FurnitureStore", name: BRAND, url: SITE_URL, telephone: "+972-54-693-8334", email: "support@betak.co.il", logo: absolute("/img/logo.webp") }],
+    data: storeData(),
   }),
   ...CATEGORIES.map(categoryPage),
   ...PRODUCTS.map(productPage),
   writePage({ route: "designer", title: `עצבו חדר | ${BRAND}`, description: clip(`עצבו את החדר שלכם עם רהיטי ${BRAND}: בחרו חדר, מידות, תקציב וסגנון, או העלו תמונה של החדר.`), body: "<h1>עצבו חדר</h1>" }),
-  writePage({ route: "about", title: `אודות | ${BRAND}`, description: clip(`${BRAND} – רהיטים לבית ולעסק במחירים הוגנים. ${DELIVERY}`), body: "<h1>אודות ביתאק</h1>" }),
-  writePage({ route: "contact", title: `צור קשר | ${BRAND}`, description: clip(`צרו קשר עם ${BRAND}: טלפון 054-6938334, וואטסאפ ומייל support@betak.co.il.`), body: "<h1>צור קשר</h1>" }),
+  writePage({ route: "about", title: `אודות | ${BRAND}`, description: clip(TEXT.he.aboutText[0]), body: `<h1>${escape(TEXT.he.aboutTitle)}</h1>${TEXT.he.aboutText.map((paragraph) => `<p>${escape(paragraph)}</p>`).join("")}` }),
+  writePage({ route: "contact", title: `צור קשר | ${BRAND}`, description: clip(`צרו קשר עם ${BRAND}: טלפון 054-6938334, וואטסאפ ומייל support@betak.co.il.`), body: contactBody() }),
   statementPage("accessibility", `${ACCESSIBILITY.he.title} של אתר ${BRAND}: רמת הנגישות, ההתאמות שבוצעו ופרטי רכז/ת הנגישות.`, ACCESSIBILITY.he),
   statementPage("terms", `${TERMS.he.title} ${BRAND}: הזמנות, תשלום, ביטול עסקאות, אחריות ושירות.`, TERMS.he),
   statementPage("shipping", `${SHIPPING.he.title} של ${BRAND}: עלויות הובלה, תוספות לקומות, לאזורים מרוחקים ולמוצרים נוספים.`, SHIPPING.he),
@@ -139,7 +151,7 @@ const pages = [
 ];
 
 const indexed = pages.filter((page) => page.index);
-writeFileSync(join(DIST, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${indexed.map((page) => `  <url><loc>${page.url}</loc></url>`).join("\n")}\n</urlset>\n`);
+writeFileSync(join(DIST, "sitemap.xml"), `${SITEMAP_OPEN}\n${indexed.map((page) => sitemapEntry(page.url, page.photos)).join("\n")}\n</urlset>\n`);
 writeFileSync(join(DIST, "robots.txt"), `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /admin\nDisallow: /paid\n\nSitemap: ${SITE_URL}/sitemap.xml\n`);
 // The server uses this to send the old site's product addresses to the new ones.
 // Catalog prices for the server, which works out each order's total from them.
