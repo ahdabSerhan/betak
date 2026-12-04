@@ -131,6 +131,8 @@ interface RoomSceneProps {
   // The products to show; the others keep their place in the room but are left out of the picture.
   shown?: ReadonlySet<number>;
   onSwap: (index: number) => void;
+  // Shows the product's real photo; the button is left out when not given.
+  onView?: (index: number) => void;
   onRemove: (index: number) => void;
   // In the home page header the wheel is left to scroll the page.
   wheel?: boolean;
@@ -139,7 +141,7 @@ interface RoomSceneProps {
 // An empty room with the chosen furniture in it.
 // Mouse: drag to move, wheel to zoom, Shift + wheel or right-drag to turn.
 // Touch: drag to move, pinch to zoom, twist two fingers to turn.
-export function RoomScene({ pieces, photo, shown, onSwap, onRemove, wheel = true }: RoomSceneProps) {
+export function RoomScene({ pieces, photo, shown, onSwap, onView, onRemove, wheel = true }: RoomSceneProps) {
   const { t, nameOf } = useShop();
   const scene = useRef<HTMLDivElement>(null);
   const [placements, setPlacements] = useState<Record<number, Placement>>({});
@@ -314,6 +316,7 @@ export function RoomScene({ pieces, photo, shown, onSwap, onRemove, wheel = true
                 <button onClick={() => turn(id, 1)} aria-label={t.rotate}>⟳</button>
                 <button onClick={() => update(id, { flipped: !placement.flipped })}>{t.flip}</button>
                 <button onClick={() => reset(id)}>{t.resetPlace}</button>
+                {onView && <button onClick={() => onView(index)}>📷 {t.realPhoto}</button>}
                 <button onClick={() => onSwap(index)}>{t.swap}</button>
                 <button className="danger" onClick={() => { setSelected(null); onRemove(index); }}>{t.remove}</button>
               </span>
