@@ -68,7 +68,9 @@ interface Shop {
   setAgentRoom: (pieces: Piece[] | null) => void;
   agentBrief: AgentBrief;
   setAgentBrief: (brief: AgentBrief) => void;
-  showInRoom: (pieces: Piece[]) => void;
+  showInRoom: (pieces: Piece[], from?: Product) => void;
+  // The product page the visitor opened the room from, for the way back.
+  roomFrom: Product | null;
 }
 
 export type OrderSize = { width: number; chaiseLength: number; size: string } | { mattress: string };
@@ -96,6 +98,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const [agentPrompt, setAgentPrompt] = useState<string | null>(null);
   const [agentTurns, setAgentTurns] = useState<AgentTurn[]>([]);
   const [agentRoom, setAgentRoom] = useState<Piece[] | null>(null);
+  const [roomFrom, setRoomFrom] = useState<Product | null>(null);
   const [roomPhoto, setRoomPhoto] = useState<string | null>(null);
   const [agentBrief, setAgentBrief] = useState<AgentBrief>({});
 
@@ -201,14 +204,16 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       setAgentRoom,
       agentBrief,
       setAgentBrief,
-      showInRoom: (pieces) => {
+      roomFrom,
+      showInRoom: (pieces, from) => {
         setAgentRoom(pieces);
+        setRoomFrom(from ?? null);
         // The chat steps aside so the room is fully visible; the launcher stays to bring it back.
         setAgentOpen(false);
         navigate("designer");
       },
     };
-  }, [lang, cart, saved, cartOpen, agentOpen, agentPrompt, agentTurns, agentRoom, roomPhoto, designs, setDesigns, mattresses, setMattresses, agentBrief, addToCart, toggleSaved, setLang, clearCart]);
+  }, [lang, cart, saved, cartOpen, agentOpen, agentPrompt, agentTurns, agentRoom, roomFrom, roomPhoto, designs, setDesigns, mattresses, setMattresses, agentBrief, addToCart, toggleSaved, setLang, clearCart]);
 
   return <ShopContext.Provider value={shop}>{children}</ShopContext.Provider>;
 }

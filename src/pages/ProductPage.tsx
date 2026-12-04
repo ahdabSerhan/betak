@@ -248,7 +248,7 @@ export function ProductPage({ product }: { product: Product }) {
           {fabricAlert}
           <div className="buy">
             <a className="btn wa grow" href={whatsappLink(question)} target="_blank" rel="noopener">{t.ask}</a>
-            <button type="button" className="btn ghost grow" onClick={() => showInRoom(pieceAlone(product))}>✦ {t.seeInRoom}</button>
+            <button type="button" className="btn ghost grow" onClick={() => showInRoom(pieceAlone(product), product)}>✦ {t.seeInRoom}</button>
           </div>
         </div>
       </div>

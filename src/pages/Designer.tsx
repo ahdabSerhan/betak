@@ -4,6 +4,7 @@ import { FloorPlanDrawing } from "../components/FloorPlanDrawing";
 import { Fold } from "../components/Fold";
 import { Orb } from "../components/Orb";
 import { PhotoButton } from "../components/PhotoButton";
+import { productHref } from "../lib/routes";
 import { QuickView } from "../components/QuickView";
 import { RoomScene } from "../components/RoomScene";
 import { CATEGORIES, productsIn, type CategoryId, type Product } from "../data/catalog";
@@ -102,7 +103,7 @@ function AddDialog({ inRoom, onPick, onClose }: { inRoom: Piece[]; onPick: (prod
 
 // The room studio: the furnished room is on screen from the first moment, and every choice beside it redraws it.
 export function Designer() {
-  const { t, nameOf, addToCart, openCart, openAgent, agentRoom, setAgentRoom, agentBrief, roomPhoto, setRoomPhoto } = useShop();
+  const { t, nameOf, addToCart, openCart, openAgent, agentRoom, setAgentRoom, agentBrief, roomPhoto, setRoomPhoto, roomFrom } = useShop();
   const [brief, setBrief] = useState<Brief>({ ...FIRST_BRIEF, ...agentBrief });
   const [liked, setLiked] = useState<Product[]>([]);
   const [pieces, setPieces] = useState(() => agentRoom ?? roomFor(brief, liked));
@@ -231,6 +232,8 @@ export function Designer() {
       <section className="studio-room">
         <header className="studio-head">
           <div>
+            {/* Came from a product's page: one tap takes the visitor back to it. */}
+            {roomFrom && <a className="studio-back" href={productHref(roomFrom)}>{t.backTo(nameOf(roomFrom))}</a>}
             <h1>{t.rooms[brief.room][0]}</h1>
             <small className="muted">{money(total)} · {areaOf(brief).toFixed(1)} {t.squareMetres} · {t.piecesCount(pieces.length)}</small>
           </div>
