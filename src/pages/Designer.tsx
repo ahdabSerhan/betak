@@ -5,7 +5,6 @@ import { Fold } from "../components/Fold";
 import { Orb } from "../components/Orb";
 import { PhotoButton } from "../components/PhotoButton";
 import { productHref } from "../lib/routes";
-import { QuickView } from "../components/QuickView";
 import { RoomScene } from "../components/RoomScene";
 import { CATEGORIES, productsIn, type CategoryId, type Product } from "../data/catalog";
 import { alternatives, BUDGETS, buildRoom, candidates, complements, ROOM_KEYS, roomSlots, roomTotal, slotForProduct, tasteDeck, type Piece, type RoomKey, type Taste } from "../lib/designer";
@@ -113,8 +112,6 @@ export function Designer() {
   const [view, setView] = useState<"room" | "plan">("room");
   // Sofas are made to measure: the visitor can ask for another width.
   const [sofaWidth, setSofaWidth] = useState<number | null>(null);
-  // The piece whose real photo is open, so the visitor can always see the product as photographed.
-  const [viewing, setViewing] = useState<Product | null>(null);
 
   // When the AI assistant proposes a room in the chat, it appears here with what it learned about the room.
   useEffect(() => {
@@ -255,7 +252,7 @@ export function Designer() {
         {view === "room" ? (
           <>
           <div className="studio-scene" data-buddy="room" data-esentrix-spot="room" data-esentrix-say={t.agentSay.spot.room}>
-            <RoomScene pieces={pieces} photo={roomPhoto} shown={roomPhoto ? shownInPhoto : undefined} onSwap={setSwapping} onView={(index) => setViewing(pieces[index].product)} onRemove={removePiece} />
+            <RoomScene pieces={pieces} photo={roomPhoto} shown={roomPhoto ? shownInPhoto : undefined} onSwap={setSwapping} onRemove={removePiece} />
             {/* The upload sits on the room itself, where the photo will appear. */}
             <PhotoButton className="scene-upload" label={t.photoUpload} onPhoto={setRoomPhoto}>📷 {roomPhoto ? t.photoChange : t.photoDesign}</PhotoButton>
             {/* With their own photo up, the visitor can always go back to the store's room. */}
@@ -334,7 +331,6 @@ export function Designer() {
         </div>
       </aside>
 
-      {viewing && <QuickView product={viewing} onClose={() => setViewing(null)} />}
       {adding && <AddDialog inRoom={pieces} onPick={addPiece} onClose={() => setAdding(false)} />}
 
       {swapping !== null && (

@@ -56,10 +56,6 @@ const NUDGE = { fine: 0.004, coarse: 0.03 };
 const TURN_STEP = 5;
 const ARROWS: Record<string, Point> = { ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 }, ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 } };
 const WHEEL = { zoom: 0.0015, turn: 0.15 };
-// Pieces dragged toward the viewer grow a little, as they would in a real room.
-const DEPTH_GROWTH = 0.9;
-// A piece pushed to the back wall never shrinks below this.
-const MIN_DEPTH_SCALE = 0.55;
 const RIGHT_BUTTON = 2;
 // How wide a piece standing alone on the visitor's photo is, as a share of the photo: a sofa fills the middle, a stool doesn't.
 const SOLO_WIDTH: Record<SlotKey, number> = {
@@ -131,8 +127,6 @@ interface RoomSceneProps {
   // The products to show; the others keep their place in the room but are left out of the picture.
   shown?: ReadonlySet<number>;
   onSwap: (index: number) => void;
-  // Shows the product's real photo; the button is left out when not given.
-  onView?: (index: number) => void;
   onRemove: (index: number) => void;
   // In the home page header the wheel is left to scroll the page.
   wheel?: boolean;
@@ -141,7 +135,7 @@ interface RoomSceneProps {
 // An empty room with the chosen furniture in it.
 // Mouse: drag to move, wheel to zoom, Shift + wheel or right-drag to turn.
 // Touch: drag to move, pinch to zoom, twist two fingers to turn.
-export function RoomScene({ pieces, photo, shown, onSwap, onView, onRemove, wheel = true }: RoomSceneProps) {
+export function RoomScene({ pieces, photo, shown, onSwap, onRemove, wheel = true }: RoomSceneProps) {
   const { t, nameOf } = useShop();
   const scene = useRef<HTMLDivElement>(null);
   const [placements, setPlacements] = useState<Record<number, Placement>>({});
@@ -294,8 +288,9 @@ export function RoomScene({ pieces, photo, shown, onSwap, onView, onRemove, whee
         const placement = placementOf(id);
         const kind = cutout ? "" : piece.slot.key === "rug" ? "flat" : "framed";
         const style = {
-          "--dx": placement.x * 100, "--dy": placement.y * 100, // On the visitor's own photo the depth is unknown, so only the visitor's zoom sets the size.
-          "--grow": (photo ? 1 : Math.max(MIN_DEPTH_SCALE, 1 + placement.y * DEPTH_GROWTH)) * placement.zoom,
+          "--dx": placement.x * 100, "--dy": placement.y * 100,
+          // A piece keeps the size the visitor gave it wherever it stands, even against the wall.
+          "--grow": placement.zoom,
           "--turn": `${placement.turn}deg`, "--flip": placement.flipped ? -1 : 1, animationDelay: `${index * 140}ms`,
           "--solo-width": `${SOLO_WIDTH[piece.slot.key]}%`,
         } as CSSProperties;
@@ -316,7 +311,6 @@ export function RoomScene({ pieces, photo, shown, onSwap, onView, onRemove, whee
                 <button onClick={() => turn(id, 1)} aria-label={t.rotate}>⟳</button>
                 <button onClick={() => update(id, { flipped: !placement.flipped })}>{t.flip}</button>
                 <button onClick={() => reset(id)}>{t.resetPlace}</button>
-                {onView && <button onClick={() => onView(index)}>📷 {t.realPhoto}</button>}
                 <button onClick={() => onSwap(index)}>{t.swap}</button>
                 <button className="danger" onClick={() => { setSelected(null); onRemove(index); }}>{t.remove}</button>
               </span>
