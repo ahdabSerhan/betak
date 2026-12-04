@@ -932,9 +932,9 @@ header.site { background: rgba(255, 255, 255, .82); backdrop-filter: blur(14px) 
 .studio-pieces { display: grid; gap: 14px; padding: 20px; background: var(--pale); }
 .studio-pieces h3 { font: 500 15px var(--body); letter-spacing: .08em; }
 .studio-pieces .list { background: #fff; padding: 6px 14px; }
-.studio-pieces .list li { align-items: center; gap: 8px; border-bottom: 1px solid var(--rule); padding-block: 8px; }
+.studio-pieces .list li { align-items: center; flex-wrap: wrap; gap: 8px; border-bottom: 1px solid var(--rule); padding-block: 8px; }
 .studio-pieces .list li:last-child { border-bottom: 0; }
-.studio-pieces .list li span:first-child { flex: 1; }
+.studio-pieces .list li span:first-child { flex: 1 1 100%; }
 .studio-pieces a.chip { text-decoration: none; }
 @media (max-width: 900px) {
   .studio { grid-template-columns: 1fr; }
