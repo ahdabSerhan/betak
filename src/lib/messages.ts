@@ -1,5 +1,6 @@
 // Contact form messages: the contact page sends one, the store's admin page reads them back.
 import { adminFetch, type AdminStatus } from "./orders";
+import { trackLead } from "./analytics";
 
 export interface NewMessage {
   name: string;
@@ -22,6 +23,8 @@ export interface Message extends Omit<NewMessage, "website"> {
 export async function sendMessage(message: NewMessage): Promise<boolean> {
   try {
     const response = await fetch("/api/messages", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(message) });
+    // Counted as a lead only once the store has the message.
+    if (response.ok) trackLead();
     return response.ok;
   } catch {
     return false;

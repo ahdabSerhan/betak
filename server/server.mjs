@@ -633,6 +633,15 @@ function redirectFor(url) {
   return section ? `/${section}` : "/";
 }
 
+// The query an old address passes on to its new one, e.g. ?gclid=… from a Google ad or ?utm_source=…,
+// so ad clicks are still counted after the redirect. The old site's own catalog.asp parameters are dropped.
+function carriedQuery(url) {
+  const params = new URLSearchParams(url.search);
+  if (url.pathname.toLowerCase() === "/catalog.asp") ["page", "prodid"].forEach((name) => params.delete(name));
+  const query = params.toString();
+  return query ? `?${query}` : "";
+}
+
 function redirect(response, location) {
   response.writeHead(301, { location, "cache-control": "public, max-age=86400" });
   response.end();
@@ -693,7 +702,7 @@ function servePage(request, response, url) {
   // Search engines index the site only on its real domain, never on the Cloud Run test address.
   if (!host.endsWith(SITE_DOMAIN)) response.setHeader("x-robots-tag", "noindex");
   const moved = redirectFor(url);
-  if (moved) return redirect(response, moved);
+  if (moved) return redirect(response, moved + carriedQuery(url));
   // One address per page: /sofas/ and /sofas are the same page, so the slash is dropped.
   if (pathname.length > 1 && pathname.endsWith("/")) return redirect(response, pathname.slice(0, -1) + url.search);
   // The admin pages and the after-payment page are the site's own app, never indexed and never cached.
