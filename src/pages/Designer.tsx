@@ -237,8 +237,6 @@ export function Designer() {
           <div className="chips" role="group" aria-label={t.viewRoom}>
             <button className="chip" aria-pressed={view === "room"} onClick={() => setView("room")}>{t.viewRoom}</button>
             <button className="chip" aria-pressed={view === "plan"} onClick={() => setView("plan")}>{t.viewPlan}</button>
-            <PhotoButton className="chip" label={t.photoUpload} onPhoto={(photo) => { setRoomPhoto(photo); setView("room"); }}>📷 {roomPhoto ? t.photoChange : t.photoUpload}</PhotoButton>
-            {roomPhoto && <button className="chip" onClick={() => setRoomPhoto(null)}>{t.photoRemove}</button>}
           </div>
         </header>
 
@@ -291,7 +289,7 @@ export function Designer() {
                     <button className={`chip ${shownInPhoto.has(piece.product.id) ? "on" : ""}`} aria-pressed={shownInPhoto.has(piece.product.id)}
                       onClick={() => togglePhoto(piece.product.id)}>📷 {t.inMyPhoto}</button>
                   )}
-                  <button className="chip" onClick={() => setViewing(piece.product)} aria-label={`${t.realPhoto}: ${lineName(piece)}`} title={t.realPhoto}>📷</button>
+                  <button className="chip" onClick={() => setViewing(piece.product)} aria-label={`${t.realPhoto}: ${lineName(piece)}`}>📷 {t.realPhoto}</button>
                   <button className="chip" onClick={() => setSwapping(index)}>{t.swap}</button>
                   <button className="chip" onClick={() => removePiece(index)} aria-label={`${t.remove}: ${lineName(piece)}`}>✕</button>
                 </li>
