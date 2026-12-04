@@ -962,6 +962,7 @@ header.site { background: rgba(255, 255, 255, .82); backdrop-filter: blur(14px) 
 .studio-scene { position: relative; width: 100%; }
 .scene-upload { position: absolute; z-index: 9; top: 14px; inset-inline-start: 14px; padding: 10px 16px; border-radius: 999px; background: rgba(29, 22, 18, .82); color: #fff; font-weight: 600; font-size: 14px; backdrop-filter: blur(6px); box-shadow: 0 10px 24px -12px rgba(0, 0, 0, .6); transition: background .2s; }
 .scene-upload:hover { background: var(--ink); }
+.scene-back { top: 66px; }
 .chip.gold { background: #e3b85c; border-color: #e3b85c; color: var(--ink); font-weight: 600; }
 
 
