@@ -94,6 +94,30 @@ export function candidates(slot: Slot): Product[] {
   return showable.length > 0 ? showable : fitting;
 }
 
+// What goes with each kind of piece, for the "goes with your room" rail.
+const GOES_WITH: Record<SlotKey, SlotKey[]> = {
+  sofa: ["tables", "armchair"], armchair: ["tables", "sofa"], tables: ["armchair"], rug: [],
+  bed: ["mattress", "ottoman"], mattress: ["bed", "ottoman"], ottoman: [],
+  table: ["chairs", "sideboard"], chairs: ["table"], sideboard: [],
+};
+const MATCHES_SHOWN = 14;
+const MAIN_KINDS: SlotKey[] = ["sofa", "bed", "table"];
+
+// Products that go with the pieces in the room, kinds taking turns so tables and armchairs both show up early.
+export function complements(pieces: Piece[]): Product[] {
+  const inRoom = new Set(pieces.map((piece) => piece.product.id));
+  // A room keeps its one sofa, bed or dining table: another one is not offered next to it.
+  const mainInRoom = (key: SlotKey) => MAIN_KINDS.includes(key) && pieces.some((piece) => piece.slot.key === key);
+  const wanted = [...new Set(pieces.flatMap((piece) => GOES_WITH[piece.slot.key]))].filter((key) => !mainInRoom(key));
+  const byKind = wanted.map((key) => PRODUCTS.filter((product) => !inRoom.has(product.id) && cutoutOf(product) && kindOf(product) === key));
+  const longest = Math.max(0, ...byKind.map((kind) => kind.length));
+  return Array.from({ length: longest }, (_, turn) => byKind.flatMap((kind) => kind.slice(turn, turn + 1))).flat().slice(0, MATCHES_SHOWN);
+}
+
+// A sideboard in the dining room is a "sideboard"; everything else is the slot it fills.
+const SIDEBOARD_TYPES: ProductType[] = ["sideboard", "dresser", "console", "consolewall"];
+const kindOf = (product: Product): SlotKey => (product.category === "sideboards" && SIDEBOARD_TYPES.includes(product.type) ? "sideboard" : slotForProduct(product).key);
+
 // A visitor who has not rated anything yet.
 export const NO_TASTE: Taste = { liked: [], skipped: [] };
 
