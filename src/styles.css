@@ -1053,6 +1053,12 @@ html.a11y-grayscale { filter: grayscale(1); }
 /* Delivery and assembly, paid to the carrier, under the order total. */
 .delivery-note { margin: 0; font-size: 14px; color: var(--muted); }
 .order-saved:empty { display: none; }
+/* Secure payment note at checkout: a padlock, a bold line and a short explanation. */
+.secure-note { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border-radius: 6px; background: #eef5ef; border: 1px solid #b9d6c0; color: #14532d; }
+.secure-note .lock { flex-shrink: 0; margin-block-start: 2px; }
+.secure-note span { display: grid; gap: 2px; }
+.secure-note small { color: var(--ink); font-size: 14px; }
+.secure-line { display: flex; gap: 6px; align-items: center; justify-content: center; margin: 0; font-size: 14px; color: #14532d; font-weight: 600; }
 .drawer button.btn:disabled { opacity: .7; cursor: wait; }
 
 /* The store's orders page */
