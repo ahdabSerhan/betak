@@ -10,7 +10,7 @@ const CUTOUTS: Record<string, number | undefined> = rawCutouts;
 export const cutoutAspect = (product: Product) => CUTOUTS[product.id] ?? 1;
 
 // Cutouts redrawn under the same file name: a new number here makes browsers fetch the new picture.
-const VERSION: Record<string, number | undefined> = { "2065": 2 };
+const VERSION: Record<string, number | undefined> = { "2065": 3 };
 
 export const cutoutOf = (product: Product) => {
   if (!CUTOUTS[product.id]) return null;
