@@ -147,6 +147,10 @@ async function savedProducts(fresh = false) {
   return saved.products;
 }
 
+// Sale prices are off: orders, pages and the Google feed use the regular price. Keep in step with SALES_ON in src/data/catalog.ts.
+const SALES_ON = false;
+const storePrice = (record) => (SALES_ON && record.salePrice) || record.listPrice;
+
 const slugify = (text) => text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 // A product with everything the server's pages and feed need: its full names, price and address.
@@ -155,7 +159,7 @@ function described(record) {
   const name = { he: record.he ? `${typeHe} דגם ${record.he}` : typeHe, en: record.en ? `${record.en} ${typeEn}` : typeEn };
   return {
     ...record, name, typeName: typeHe,
-    price: record.salePrice || record.listPrice,
+    price: storePrice(record),
     categoryName: BUILT_IN.categories.find((category) => category.id === record.category).he,
     path: `/product/${record.id}-${slugify(name.en)}`,
   };
@@ -181,7 +185,7 @@ async function liveCatalog(fresh = false) {
 // The price of a product right now: the store's own price when it changed one, and none for a hidden product.
 function currentPrice(productId) {
   const record = saved.products.find((item) => item.id === Number(productId));
-  if (record) return record.hidden ? undefined : record.salePrice || record.listPrice;
+  if (record) return record.hidden ? undefined : storePrice(record);
   return PRICES[productId];
 }
 const priceOf = (productId, size) => linePrice(currentPrice(productId), SIZE_PRICES[productId], size);
