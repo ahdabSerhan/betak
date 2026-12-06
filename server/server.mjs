@@ -680,6 +680,10 @@ const COMPRESSIBLE = /^(text\/|application\/(json|xml)|image\/svg)/;
 createServer((request, response) => {
   const url = new URL(request.url, "http://localhost");
   const { pathname } = url;
+  // Only secure pages: an http:// visit (old links, old bookmarks) moves to https://, and browsers remember to use https.
+  const protocol = String(request.headers["x-forwarded-proto"] ?? "").split(",")[0].trim();
+  if (protocol === "http" && (request.method === "GET" || request.method === "HEAD")) return redirect(response, `https://${request.headers.host}${request.url}`);
+  if (protocol === "https") response.setHeader("strict-transport-security", "max-age=31536000");
   if (pathname === "/api/designer") return request.method === "POST" ? handleDesigner(request, response) : sendJson(response, 405, { error: "Use POST" });
   if (pathname === "/api/orders") return request.method === "POST" ? handleNewOrder(request, response) : sendJson(response, 405, { error: "Use POST" });
   const view = pathname.match(/^\/api\/orders\/(\d+)$/);
