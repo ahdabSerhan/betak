@@ -3,13 +3,17 @@ import type { Product } from "./catalog";
 import rawCutouts from "./cutouts.json";
 import { asset } from "../lib/asset";
 
-// Set by Vite on each build (see vite.config.ts).
-declare const __BUILD__: string;
-
 // Product id → width / height of its cutout. Products missing here have no usable cutout.
 const CUTOUTS: Record<string, number | undefined> = rawCutouts;
 
 // Width / height of a product's cutout (1 when it has none).
 export const cutoutAspect = (product: Product) => CUTOUTS[product.id] ?? 1;
 
-export const cutoutOf = (product: Product) => (CUTOUTS[product.id] ? asset(`img/cut/c${product.id}.webp?v=${__BUILD__}`) : null);
+// Cutouts redrawn under the same file name: a new number here makes browsers fetch the new picture.
+const VERSION: Record<string, number | undefined> = { "2065": 2 };
+
+export const cutoutOf = (product: Product) => {
+  if (!CUTOUTS[product.id]) return null;
+  const version = VERSION[product.id];
+  return asset(`img/cut/c${product.id}.webp${version ? `?v=${version}` : ""}`);
+};
