@@ -9,6 +9,8 @@ declare const process: { env: Record<string, string | undefined> };
 export default defineConfig({
   base: process.env.SITE_BASE ?? "/",
   plugins: [react()],
+  // A new value on every build, so photos that keep their file name (furniture cutouts) are fetched fresh after a deploy.
+  define: { __BUILD__: JSON.stringify(Date.now().toString(36)) },
   // In development the AI assistant and search ask the live site's server (override with AI_SERVER),
   // so they answer like the real site; orders and the admin go to a local server/server.mjs.
   server: {
