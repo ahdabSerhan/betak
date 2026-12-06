@@ -9,4 +9,11 @@ const CUTOUTS: Record<string, number | undefined> = rawCutouts;
 // Width / height of a product's cutout (1 when it has none).
 export const cutoutAspect = (product: Product) => CUTOUTS[product.id] ?? 1;
 
-export const cutoutOf = (product: Product) => (CUTOUTS[product.id] ? asset(`img/cut/c${product.id}.webp`) : null);
+// Cutouts redrawn under the same file name: a new number here makes browsers fetch the new picture.
+const VERSION: Record<string, number | undefined> = { "2065": 2 };
+
+export const cutoutOf = (product: Product) => {
+  if (!CUTOUTS[product.id]) return null;
+  const version = VERSION[product.id];
+  return asset(`img/cut/c${product.id}.webp${version ? `?v=${version}` : ""}`);
+};
