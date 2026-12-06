@@ -238,6 +238,11 @@ export function CartDrawer() {
               </fieldset>
               <fieldset className="pay-choice">
                 <legend>{c.payTitle}</legend>
+                {/* Reassures the customer before they choose how to pay; every claim here is true for both clearing companies. */}
+                <div className="secure-note">
+                  <Lock />
+                  <span><b>{c.secureTitle}</b><small>{c.secureText}</small></span>
+                </div>
                 {payments.card && (
                   <label className="pay-option">
                     <input type="radio" name="pay-with" value="card" checked={payWith === "card"} onChange={() => setPayWith("card")} />
@@ -287,6 +292,7 @@ export function CartDrawer() {
           {cartLines.length > 0 && (
             <>
               <button className={payWith === "card" ? "btn" : "btn wa"} form="order-form" disabled={sending}>{sending ? t.orderSending : payWith === "card" ? c.toPayment : c.sendPhone}</button>
+              {payWith === "card" && <p className="secure-line"><Lock />{c.secureShort}</p>}
               <p className="order-saved" role="status">{message}</p>
               <button className="btn gold" onClick={seeInRoom}>✦ {t.cartInRoom}</button>
             </>
@@ -296,5 +302,14 @@ export function CartDrawer() {
       </aside>
       {paying && <PaymentDialog url={paying.url} number={paying.number} onClose={() => setPaying(null)} />}
     </>
+  );
+}
+
+// A small padlock icon; decorative, the text next to it says the same.
+function Lock() {
+  return (
+    <svg className="lock" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+      <path fill="currentColor" d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5Zm-3 8V7a3 3 0 0 1 6 0v3H9Zm3 3.5a1.75 1.75 0 0 1 1 3.19V19h-2v-2.31a1.75 1.75 0 0 1 1-3.19Z" />
+    </svg>
   );
 }
