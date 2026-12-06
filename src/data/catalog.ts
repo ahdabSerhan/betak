@@ -136,13 +136,16 @@ const ROWS: Record<CategoryId, Row[]> = {
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
+// Sale prices are off: every product sells at its regular price. Set to true to show sales again.
+export const SALES_ON = false;
+
 function toProduct(category: CategoryId, [id, type, he, en, listPrice, salePrice, sku, featured]: Row): Product {
   const [typeHe, typeEn] = TYPES[type];
   return {
     id, category, type, listPrice,
     model: en,
     name: { he: he ? `${typeHe} דגם ${he}` : typeHe, en: en ? `${en} ${typeEn}` : capitalize(typeEn) },
-    price: salePrice || listPrice,
+    price: (SALES_ON && salePrice) || listPrice,
     sku: sku ?? "",
     featured: Boolean(featured),
     image: asset(`img/p${id}.webp`),
