@@ -21,6 +21,8 @@ export interface Design {
   // The fabric colour code the visitor picked in the fabric step (e.g. "REEF-4601"); empty until they pick one.
   colorCode: string;
   firmness: Firmness;
+  // 3-seat sofas only: the size of the matching ottoman ordered with it (e.g. "80x80"), or "" for none.
+  ottoman: string;
 }
 
 interface Range {
@@ -41,6 +43,8 @@ export interface DesignRules {
   standardWidth?: number;
   // Beds sold in set mattress sizes: each size (width x length) and what it adds; the first is the listed one.
   sizes?: SizeOption[];
+  // 3-seat sofas: the ottoman sizes that can be added, and what each adds.
+  ottomans?: SizeOption[];
 }
 
 export interface SizeOption {
@@ -106,6 +110,18 @@ const BED_SIZE_LISTS: Record<number, SizeOption[]> = {
   1715: BED_SIZES, 1991: BED_SIZES, 1997: BED_SIZES, 2004: BED_SIZES, 2007: BED_SIZES, 2020: BED_SIZES,
   1994: MATTRESS_SIZES, 2002: MATTRESS_SIZES,
 };
+// A matching ottoman can be added to any 3-seat sofa: 800 ₪, or 600 ₪ for the two small sizes (store's list, Dec 2026).
+export const OTTOMAN_TYPES: ProductType[] = ["three"];
+export const OTTOMAN_SIZES: SizeOption[] = [
+  { size: "50x50", extra: 600 }, { size: "60x60", extra: 600 }, { size: "70x70", extra: 800 }, { size: "80x80", extra: 800 },
+  { size: "90x90", extra: 800 }, { size: "100x60", extra: 800 }, { size: "100x70", extra: 800 }, { size: "100x80", extra: 800 },
+  { size: "100x90", extra: 800 }, { size: "100x100", extra: 800 },
+];
+// What each ottoman choice adds, for the server ("" is no ottoman).
+export const ottomanTable = (): Record<string, number> => ({ "": 0, ...Object.fromEntries(OTTOMAN_SIZES.map((option) => [option.size, option.extra])) });
+// The extra of a chosen ottoman (0 for none or a size no longer offered).
+export const ottomanExtra = (rules: DesignRules, design: Design) => rules.ottomans?.find((option) => option.size === design.ottoman)?.extra ?? 0;
+
 export const isMattress = (product: Product) => product.type === "mattress";
 // A saved size that is no longer offered falls back to the listed one.
 export const mattressSize = (saved?: string) => MATTRESS_SIZES.find((option) => option.size === saved) ?? MATTRESS_SIZES[0];
@@ -119,7 +135,8 @@ export function rulesFor(product: Product): DesignRules | null {
   if (SOFA_TYPES.includes(type)) {
     // Straight sofas cost more above the length in their description; without one, the size never changes the price.
     const listed = listedLength(product);
-    return { shape: "sofa", width: sofaWidth(listed), depths: SOFA_DEPTHS, seats: [1, 2, 3, 4], chaise: null, priceBase: listed ? { width: listed } : {} };
+    const ottomans = OTTOMAN_TYPES.includes(type) ? OTTOMAN_SIZES : undefined;
+    return { shape: "sofa", width: sofaWidth(listed), depths: SOFA_DEPTHS, seats: [1, 2, 3, 4], chaise: null, priceBase: listed ? { width: listed } : {}, ottomans };
   }
   if (ARMCHAIR_TYPES.includes(type)) {
     const width = { min: 70, max: 125, step: 5 };
@@ -150,10 +167,10 @@ const extraFor = (size: number, base: number) => Math.ceil(Math.max(0, size - ba
 // A design's size as a size list names it, e.g. "160x200".
 export const sizeKey = (design: Pick<Design, "width" | "depth">) => `${design.width}x${design.depth}`;
 
-// What the chosen size adds to the listed price.
+// What the chosen size (and ottoman, if any) adds to the listed price.
 export function sizeExtra(rules: DesignRules, design: Design): number {
   if (rules.sizes) return rules.sizes.find((option) => option.size === sizeKey(design))?.extra ?? 0;
-  return Object.entries(rules.priceBase).reduce((sum, [key, base]) => sum + extraFor(design[key as keyof PriceBase], base), 0);
+  return Object.entries(rules.priceBase).reduce((sum, [key, base]) => sum + extraFor(design[key as keyof PriceBase], base), 0) + ottomanExtra(rules, design);
 }
 
 // Each size the visitor can pick and what it adds, for the server to price orders with, e.g. { width: { "310": 100 } }.
@@ -189,13 +206,16 @@ export function standardDesign(product: Product, rules: DesignRules): Design {
     chaiseDepth: rules.chaise ? nearest(100, rules.depths) : 0,
     colorCode: "",
     firmness: "medium",
+    ottoman: "",
   };
 }
 
 // A saved design completed with choices added since, and its sizes moved onto this product's slider steps.
 export function savedDesign(product: Product, rules: DesignRules, saved: Partial<Design> = {}): Design {
   const standard = standardDesign(product, rules);
-  const design = { ...standard, ...saved };
+  // An ottoman this product does not offer is dropped.
+  const merged = { ...standard, ...saved };
+  const design = rules.ottomans?.some((option) => option.size === merged.ottoman) ? merged : { ...merged, ottoman: "" };
   // A bed size that is not on its list goes back to the listed one.
   if (rules.sizes && !rules.sizes.some((option) => option.size === sizeKey(design))) return { ...design, width: standard.width, depth: standard.depth };
   return { ...design, width: within(design.width, rules.width), depth: rules.depths.length > 0 ? nearest(design.depth, rules.depths) : design.depth, chaiseLength: rules.chaise ? within(design.chaiseLength, rules.chaise) : design.chaiseLength };
@@ -220,7 +240,9 @@ export function designCode(product: Product, design: Design): string {
   const chaise = design.chaiseLength > 0 && `${design.chaiseSide[0].toUpperCase()}${design.chaiseLength}x${design.chaiseDepth}`;
   // The fabric colour code, marked F, when the visitor picked one.
   const color = cleanColorCode(design);
-  return [product.sku ?? product.id, size, design.seats || null, chaise, color && `F(${color})`, design.firmness[0].toUpperCase()].filter(Boolean).join("-");
+  // The ottoman, marked O, when one was added.
+  const ottoman = design.ottoman && `O${design.ottoman}`;
+  return [product.sku ?? product.id, size, design.seats || null, chaise, color && `F(${color})`, design.firmness[0].toUpperCase(), ottoman].filter(Boolean).join("-");
 }
 
 interface DesignWords {
@@ -229,6 +251,7 @@ interface DesignWords {
   firmness: Record<Firmness, string>;
   seatsCount: (seats: number) => string;
   chaiseOn: (side: Side, length: number, depth: number) => string;
+  ottomanWith: (size: string) => string;
 }
 
 // The chosen fabric as text, e.g. "Fabric: Flamingo 2409" (null when not chosen yet).
@@ -244,6 +267,7 @@ export function describeDesign(design: Design, rules: DesignRules, words: Design
     rules.chaise && words.chaiseOn(design.chaiseSide, design.chaiseLength, design.chaiseDepth),
     fabricText(design, words, lang),
     words.firmness[design.firmness],
+    design.ottoman && words.ottomanWith(`${sizeLabel(design.ottoman)} ${words.cm}`),
   ].filter(Boolean).join(" · ");
 }
 
@@ -269,6 +293,7 @@ export function designRows(product: Product, design: Design, rules: DesignRules,
     ...(SHOW_SEATS && rules.seats.length > 0 ? [[t.specSeats, t.seatsCount(design.seats)] as SpecRow] : []),
     [t.fabricLabel, design.colorCode ? swatchLabel(design.colorCode, lang) : t.colorCodeMissing],
     [t.configSteps.firmness, t.firmness[design.firmness]],
+    ...(rules.ottomans ? [[t.ottoman, design.ottoman ? `${sizeLabel(design.ottoman)} ${t.cm}` : t.ottomanNone] as SpecRow] : []),
     [t.specCode, designCode(product, design)],
   ];
 }

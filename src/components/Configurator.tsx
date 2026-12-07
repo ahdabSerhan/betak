@@ -49,7 +49,7 @@ function Slider({ label, value, range, unit, onChange }: SliderProps) {
 function useChosen(design: Design): Record<Step, string> {
   const { t, lang } = useShop();
   return {
-    size: `${design.width} × ${design.depth} ${t.cm}`,
+    size: [`${design.width} × ${design.depth} ${t.cm}`, design.ottoman && t.ottomanWith(sizeLabel(design.ottoman))].filter(Boolean).join(" · "),
     seats: t.seatsCount(design.seats),
     fabric: design.colorCode ? swatchLabel(design.colorCode, lang) : t.colorCodeMissing,
     firmness: t.firmness[design.firmness],
@@ -140,6 +140,18 @@ export function Configurator({ product, design, rules, onChange, onReset, fabric
               </div>
             </div>
           </>
+        )}
+        {/* 3-seat sofas: a matching ottoman can be added, picked from a list. */}
+        {rules.ottomans && (
+          <label className="config-row" htmlFor={`ottoman-${product.id}`}>
+            <span>{t.ottomanSizes}</span>
+            <select id={`ottoman-${product.id}`} className="config-select" value={design.ottoman} onChange={(event) => change({ ottoman: event.target.value })}>
+              <option value="">{t.ottomanNone}</option>
+              {rules.ottomans.map(({ size, extra }) => (
+                <option value={size} key={size}>{`${sizeLabel(size)} ${t.cm} · ${t.ottomanPrice(money(extra))}`}</option>
+              ))}
+            </select>
+          </label>
         )}
         {/* Sofas cost more above the size their listed price is for. */}
         {rules.priceBase.width && (
