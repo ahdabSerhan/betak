@@ -40,7 +40,9 @@ const TYPES = {
   corner: ["ספה פינתית", "corner sofa"], cornerlux: ["ספה פינתית מפוארת", "luxury corner sofa"],
   three: ["ספה תלת מושבית", "3-seater sofa"], two: ["ספה דו מושבית", "2-seater sofa"],
   lounge: ["ספה רביצה", "lounge sofa"], sofa: ["ספה", "sofa"],
-  set32: ["מערכת ישיבה 3+2", "3+2 seating set"], sofaotto: ["ספה והדום", "sofa with ottoman"],
+  set32: ["מערכת ישיבה 3+2", "3+2 seating set"],
+  // Bolo: the ottoman is now an optional extra, so the name no longer says "and ottoman" (store, Dec 2026).
+  sofaotto: ["ספה", "sofa"],
   chairbed: ["כורסא נפתחת למיטה", "chair bed"], twobed: ["ספה דו מושבית נפתחת למיטה", "2-seater sofa bed"],
   sofabed: ["ספה נפתחת למיטה", "sofa bed"],
   consolewall: ["קונסולה מעוצבת לתלייה", "wall-mounted console"], console: ["קונסולה", "console"],
