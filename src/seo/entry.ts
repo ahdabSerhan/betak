@@ -2,7 +2,7 @@
 export { CATEGORIES, PRODUCTS, productsIn, TYPE_NAMES } from "../data/catalog";
 export { detailsOf } from "../data/details";
 export { pathOf, productRoute } from "../lib/routes";
-export { OTTOMAN_TYPES, ottomanTable, sizeExtraTable } from "../lib/custom";
+export { OTTOMAN_PRODUCTS, OTTOMAN_TYPES, ottomanTable, sizeExtraTable } from "../lib/custom";
 export { ACCESSIBILITY } from "../data/accessibility";
 export { PRIVACY } from "../data/privacy";
 export { SHIPPING } from "../data/shipping";

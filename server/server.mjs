@@ -192,10 +192,11 @@ function currentPrice(productId) {
 }
 // The product's type right now (the store may have changed it or added the product).
 const currentType = (productId) => (saved.products.find((item) => item.id === Number(productId)) ?? BUILT_IN_BY_ID.get(Number(productId)))?.type;
-// What each chosen size adds; 3-seat sofas also price the ottoman added to them.
+// What each chosen size adds; sofas sold with an ottoman also price the one added to them.
 function sizePricesOf(productId) {
   const sizes = SIZE_PRICES[productId];
-  if (!OTTOMAN_PRICES.types.includes(currentType(productId))) return sizes;
+  const offered = OTTOMAN_PRICES.types.includes(currentType(productId)) || OTTOMAN_PRICES.products?.includes(Number(productId));
+  if (!offered) return sizes;
   return { ...sizes, ottoman: OTTOMAN_PRICES.prices };
 }
 const priceOf = (productId, size) => linePrice(currentPrice(productId), sizePricesOf(productId), size);
