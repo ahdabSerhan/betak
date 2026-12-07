@@ -1,8 +1,12 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { startAnalytics } from "./lib/analytics";
+import { guardStorePhone } from "./lib/phoneGuard";
 import { loadLiveCatalog } from "./lib/products";
 import "./styles.css";
+
+// Keeps the store's real phone number on the page, whatever ad scripts do.
+guardStorePhone();
 
 // Analytics starts only for visitors who already accepted the cookie notice.
 void startAnalytics();

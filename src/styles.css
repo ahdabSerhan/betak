@@ -138,6 +138,10 @@ footer.site { background: var(--ink); color: #e9dfcf; margin-top: 40px; }
 .foot ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .foot a { text-decoration: none; }
 .foot a:hover { color: #fff; text-decoration: underline; }
+.foot .foot-social { display: flex; flex-wrap: wrap; gap: 10px; margin-block-start: 8px; }
+.foot-social a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 16px; border: 1px solid #e9dfcf; border-radius: 999px; color: #fff; font-weight: 600; }
+.foot-social a:hover { background: #fff; color: var(--ink); text-decoration: none; }
+.foot-social svg { width: 22px; height: 22px; fill: currentColor; flex: none; }
 .legal { border-top: 1px solid #4a382b; padding-block: 14px; font-size: 14px; color: #bfb09b; }
 
 /* Drawer and modal */
