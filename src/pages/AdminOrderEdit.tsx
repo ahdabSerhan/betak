@@ -16,10 +16,11 @@ export function AdminOrderEdit({ order, onSave, onClose }: { order: Order; onSav
   const [edit, setEdit] = useState<OrderEdit>({
     name: order.name, phone: order.phone, phone2: order.phone2 ?? "", email: order.email, note: order.note ?? "",
     address: { ...EMPTY_ADDRESS, ...order.address }, lines: order.lines.map((line) => ({ ...line })),
+    discount: order.discount ?? 0,
   });
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const total = edit.lines.reduce((sum, line) => sum + line.price * line.quantity, 0);
+  const total = Math.max(0, edit.lines.reduce((sum, line) => sum + line.price * line.quantity, 0) - edit.discount);
 
   const set = (change: Partial<OrderEdit>) => setEdit({ ...edit, ...change });
   const setLine = (index: number, change: Partial<OrderLine>) => set({ lines: edit.lines.map((line, at) => (at === index ? { ...line, ...change } : line)) });
@@ -67,6 +68,9 @@ export function AdminOrderEdit({ order, onSave, onClose }: { order: Order; onSav
         </fieldset>
 
         <label className="order-edit-note">{a.note} <textarea rows={2} value={edit.note} onChange={(event) => set({ note: event.target.value })} /></label>
+
+        {/* The sale discount the order got; the store can change or clear it. */}
+        <label className="order-edit-note">{e.discount} <input type="number" min="0" value={edit.discount} onChange={(event) => set({ discount: Number(event.target.value) })} /></label>
 
         <footer>
           <b>{a.total}: {money(total)}</b>

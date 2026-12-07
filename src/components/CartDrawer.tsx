@@ -2,11 +2,12 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { rememberPendingOrder, trackBeginCheckout, trackPurchase, type AnalyticsItem } from "../lib/analytics";
 import { newCheckoutId, reachable, saveDraft, type CheckoutDraft } from "../lib/checkouts";
 import { slotForProduct } from "../lib/designer";
-import { money, whatsappLink } from "../lib/format";
+import { money, promoLastDay, whatsappLink } from "../lib/format";
 import { addressLine, paymentConfig, rememberWhatsApp, saveOrder, type Address, type NewOrder, type PayChoice, type PaymentConfig, type PayWith } from "../lib/orders";
 import { href, productHref } from "../lib/routes";
 import { navigate } from "../hooks/useRoute";
 import { useShop, type CartLine } from "../state/ShopContext";
+import { nextTier, promoDiscount } from "../../server/promo.mjs";
 import { PaymentDialog } from "./PaymentDialog";
 
 function CartRow({ line }: { line: CartLine }) {
@@ -47,6 +48,10 @@ function Field({ label, required, children }: { label: string; required?: boolea
 export function CartDrawer() {
   const { t, lang, nameOf, cartLines, cartTotal, closeCart, showInRoom, designNote, designSpecs, needsFabric, sizeOf, priceOf } = useShop();
   const c = t.checkout;
+  // The year-end sale comes off the cart total once it reaches the minimum; the server works it out the same way.
+  const discount = promoDiscount(cartTotal);
+  const toPay = cartTotal - discount;
+  const next = nextTier(cartTotal);
   const [details, setDetails] = useState(EMPTY_DETAILS);
   const [address, setAddress] = useState(EMPTY_ADDRESS);
   const [payments, setPayments] = useState<PaymentConfig>({ card: false, maxPayments: 1, wallets: [] });
@@ -95,7 +100,8 @@ export function CartDrawer() {
     `${c.address}: ${addressLine(address, c)}`,
     `${c.elevator} ${details.elevator === "yes" ? c.yes : c.no}`,
     ...cartLines.map(({ product, quantity }) => `• ${nameOf(product)}${product.sku ? ` (${product.sku})` : ""} ×${quantity} ${money(priceOf(product) * quantity)}${designNote(product) ? `\n   ${designNote(product)}` : ""}`),
-    `${t.total}: ${money(cartTotal)}`,
+    ...(discount ? [`${t.promo.subtotal}: ${money(cartTotal)}`, `${t.promo.discount}: -${money(discount)}`] : []),
+    `${t.total}: ${money(toPay)}`,
     t.delivery,
     ...(details.note.trim() ? [details.note.trim()] : []),
   ].join("\n");
@@ -266,7 +272,7 @@ export function CartDrawer() {
                         <span>{c.payInstallments}</span>
                         <select value={pay.payments} onChange={(event) => setPay({ method: "card", payments: Number(event.target.value) })}>
                           {Array.from({ length: payments.maxPayments }, (_, index) => index + 1).map((count) => (
-                            <option value={count} key={count}>{c.payInstallmentsOption(count, money(cartTotal / count))}</option>
+                            <option value={count} key={count}>{c.payInstallmentsOption(count, money(toPay / count))}</option>
                           ))}
                         </select>
                       </label>
@@ -283,10 +289,19 @@ export function CartDrawer() {
           )}
         </div>
         <footer>
+          {discount > 0 && (
+            <>
+              <div className="subtotal price"><span>{t.promo.subtotal}</span><span>{money(cartTotal)}</span></div>
+              <div className="promo-line price"><span>{t.promo.discount}</span><span dir="ltr">-{money(discount)}</span></div>
+              <small className="sale-terms">{t.promo.terms(promoLastDay(lang))}</small>
+            </>
+          )}
           <div className="total price">
             <span>{t.total}</span>
-            <span>{money(cartTotal)}</span>
+            <span>{money(toPay)}</span>
           </div>
+          {/* Below a step of the sale, the cart says how much more gets its discount. */}
+          {cartLines.length > 0 && next && <p className="promo-hint">{t.promo.toGo(money(next.minimum - cartTotal), money(next.amount))}</p>}
           {/* Delivery is not charged on the site: the customer pays the carrier on the day. */}
           {cartLines.length > 0 && <p className="delivery-note">{t.delivery}</p>}
           {cartLines.length > 0 && (

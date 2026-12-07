@@ -1484,3 +1484,15 @@ body:has(.find) .agent-dock { display: none; }
 .fabric-required:empty { display: none; }
 .fabric-required { margin: 0; font-weight: 600; }
 .line-missing { display: block; font-size: 13px; font-weight: 600; }
+
+/* Year-end sale: the window for new visitors and the discount lines in the cart. */
+.sale-popup { text-align: center; align-items: center; }
+.sale-popup h2 { margin: 0; font-family: var(--display); font-size: clamp(36px, 9vw, 52px); color: var(--sale); line-height: 1.1; }
+.sale-popup p { margin: 0; font-size: 18px; }
+.sale-popup .btn { width: 100%; }
+.sale-badge { background: var(--ink); color: var(--surface); padding: 4px 14px; border-radius: 999px; font-size: 14px; font-weight: 700; }
+.drawer .subtotal { display: flex; justify-content: space-between; font-size: 15px; }
+.drawer .promo-line { display: flex; justify-content: space-between; font-size: 15px; font-weight: 700; color: var(--sale); }
+.promo-hint { margin: 0; font-size: 14px; font-weight: 600; color: var(--sale); }
+.order-discount { display: block; font-size: 13px; color: var(--muted); }
+.sale-terms { font-size: 13px; color: var(--muted); }
