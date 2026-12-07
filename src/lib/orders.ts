@@ -84,6 +84,8 @@ export interface Order extends Omit<NewOrder, "firstName" | "lastName" | "phone2
   payment?: Payment;
   // The status an order had in the old 2all admin; only imported orders have one.
   oldStatus?: string;
+  // The year-end sale discount, already taken off the total; older orders have none.
+  discount?: number;
   total: number;
   source: string;
   read: boolean;
@@ -188,6 +190,7 @@ export interface OrderEdit {
   note: string;
   address: Address;
   lines: OrderLine[];
+  discount: number;
 }
 
 // Saves the store's changes to an order; returns the saved fields (with the new total), or null when it failed.

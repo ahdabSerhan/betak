@@ -159,6 +159,8 @@ function OrderRow({ order, onRead, onEdit, onView }: { order: Order; onRead: (or
       </td>
       <td>
         <span className="price">{money(order.total)}</span>
+        {/* The sale discount is already taken off the total above. */}
+        {order.discount ? <small className="order-discount">{a.edit.discountTaken(money(order.discount))}</small> : null}
         <PaymentCell order={order} />
         <div className="order-actions">
           <button type="button" className="btn small" onClick={() => onView(order)}>{a.sheet.open}</button>

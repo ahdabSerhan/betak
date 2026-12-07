@@ -1,6 +1,8 @@
 // Customer orders: checked here, kept in Firestore (or in memory for a local run with ORDERS_STORE=memory).
 // Firestore is reached over its REST API with the Cloud Run service account, so there are no dependencies.
 
+import { promoDiscount } from "./promo.mjs";
+
 const FIRST_ORDER_NUMBER = Number(process.env.FIRST_ORDER_NUMBER ?? 5001);
 const LIST_LIMIT = 1000;
 const COMMIT_ATTEMPTS = 4;
@@ -62,16 +64,18 @@ export function cleanOrder(input, priceOf) {
   if (!elevator) return { error: "elevator" };
   if (lines.length === 0 || lines.some((line) => !line.name || line.price === undefined)) return { error: "lines" };
 
-  // The total is worked out here from the catalog prices.
-  const total = lines.reduce((sum, line) => sum + line.price * line.quantity, 0);
+  // The total is worked out here from the catalog prices, less the year-end sale discount when the cart reaches it.
+  const subtotal = lines.reduce((sum, line) => sum + line.price * line.quantity, 0);
+  const discount = promoDiscount(subtotal);
+  const total = subtotal - discount;
   const name = `${firstName} ${lastName}`;
   return {
-    order: { name, firstName, lastName, phone, phone2, email, address, elevator, payWith, note, lines, total, lang: input?.lang === "en" ? "en" : "he", source: "site", read: false },
+    order: { name, firstName, lastName, phone, phone2, email, address, elevator, payWith, note, lines, discount, total, lang: input?.lang === "en" ? "en" : "he", source: "site", read: false },
   };
 }
 
 // What the store may change in an order from the admin page; the total is worked out again from the lines.
-const EDIT_FIELDS = ["name", "phone", "phone2", "email", "note", "address", "lines", "total"];
+const EDIT_FIELDS = ["name", "phone", "phone2", "email", "note", "address", "lines", "discount", "total"];
 export function cleanEdit(input) {
   const name = text(input?.name, 80);
   const phone = text(input?.phone, 30);
@@ -85,13 +89,17 @@ export function cleanEdit(input) {
     price: Math.max(0, Math.round(Number(line?.price) || 0)),
   })).filter((line) => line.name);
   if (name.length < 2 || phone.replace(/\D/g, "").length < 9 || lines.length === 0) return null;
+  const subtotal = lines.reduce((sum, line) => sum + line.price * line.quantity, 0);
+  // The store may keep, change or remove the order's discount; it never goes below zero or above the items.
+  const discount = Math.min(subtotal, Math.max(0, Math.round(Number(input?.discount) || 0)));
   return {
     name, phone, lines,
     phone2: text(input?.phone2, 30),
     email: text(input?.email, 120),
     note: text(input?.note, 1000),
     address: Object.fromEntries(Object.entries(ADDRESS_FIELDS).map(([key, max]) => [key, text(input?.address?.[key], max)])),
-    total: lines.reduce((sum, line) => sum + line.price * line.quantity, 0),
+    discount,
+    total: subtotal - discount,
   };
 }
 

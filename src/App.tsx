@@ -3,6 +3,7 @@ import { AccessibilityMenu } from "./components/AccessibilityMenu";
 import { AgentWidget } from "./components/AgentWidget";
 import { CartDrawer } from "./components/CartDrawer";
 import { CookieNotice } from "./components/CookieNotice";
+import { SalePopup } from "./components/SalePopup";
 import { FloatingContact } from "./components/FloatingContact";
 import { Footer } from "./components/Footer";
 import { GoogleReviews } from "./components/GoogleReviews";
@@ -100,6 +101,8 @@ export function App() {
       <AccessibilityMenu />
       <CookieNotice />
       {cartOpen && <CartDrawer />}
+      {/* The year-end sale window waits while the cart is open and never shows after an order. */}
+      {route !== "paid" && <SalePopup paused={cartOpen} />}
     </>
   );
 }
