@@ -120,6 +120,8 @@ async function handleVisit(request, response) {
 const PRICES = existsSync(join(SITE_ROOT, "prices.json")) ? JSON.parse(readFileSync(join(SITE_ROOT, "prices.json"), "utf8")) : {};
 // What each chosen size adds, by product id and measure, e.g. { "1686": { "width": { "310": 100 } } }.
 const SIZE_PRICES = existsSync(join(SITE_ROOT, "size-prices.json")) ? JSON.parse(readFileSync(join(SITE_ROOT, "size-prices.json"), "utf8")) : {};
+// What a matching ottoman adds to a sofa, by its size, and which product types offer one.
+const OTTOMAN_PRICES = existsSync(join(SITE_ROOT, "ottoman-prices.json")) ? JSON.parse(readFileSync(join(SITE_ROOT, "ottoman-prices.json"), "utf8")) : { types: [], prices: {} };
 
 // --- The live catalog: the built-in products with the store's own changes over them ----------------
 
@@ -188,7 +190,15 @@ function currentPrice(productId) {
   if (record) return record.hidden ? undefined : storePrice(record);
   return PRICES[productId];
 }
-const priceOf = (productId, size) => linePrice(currentPrice(productId), SIZE_PRICES[productId], size);
+// The product's type right now (the store may have changed it or added the product).
+const currentType = (productId) => (saved.products.find((item) => item.id === Number(productId)) ?? BUILT_IN_BY_ID.get(Number(productId)))?.type;
+// What each chosen size adds; 3-seat sofas also price the ottoman added to them.
+function sizePricesOf(productId) {
+  const sizes = SIZE_PRICES[productId];
+  if (!OTTOMAN_PRICES.types.includes(currentType(productId))) return sizes;
+  return { ...sizes, ottoman: OTTOMAN_PRICES.prices };
+}
+const priceOf = (productId, size) => linePrice(currentPrice(productId), sizePricesOf(productId), size);
 
 
 // The page of a product the store changed or added, written from the live catalog so search engines

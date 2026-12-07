@@ -872,6 +872,7 @@ header.site { background: rgba(255, 255, 255, .82); backdrop-filter: blur(14px) 
 .config-slider input { width: 100%; accent-color: #1f1f1f; }
 .config .chip { border-radius: 4px; border-color: var(--rule); }
 .config .chip[aria-pressed="true"] { background: #1f1f1f; border-color: #1f1f1f; }
+.config-select { padding: 9px 12px; border-color: var(--rule); border-radius: 4px; background: #fff; min-inline-size: 210px; max-inline-size: 100%; }
 .config-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
 .config-cards button { display: grid; gap: 8px; justify-items: center; padding: 16px 10px; border: 1px solid var(--rule); border-radius: 4px; background: #fff; font: inherit; color: inherit; cursor: pointer; transition: border-color .2s, background .2s; }
 .config-cards button:hover { border-color: #8d8a84; }

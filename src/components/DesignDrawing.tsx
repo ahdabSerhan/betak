@@ -8,6 +8,8 @@ const MARGIN = 62;
 const ARM = 20;
 const BACK = 22;
 const GAP = 4;
+// Space between the sofa and its ottoman.
+const OTTOMAN_GAP = 25;
 // A neutral upholstery tone until the visitor picks a fabric colour.
 const FABRIC_TONE = "#cdbfa8";
 
@@ -44,7 +46,6 @@ export function DesignDrawing({ design, rules, outline = false, dimensions = tru
   const { t } = useShop();
   const { width, depth, seats, chaiseLength } = design;
   const hasChaise = rules.chaise !== null;
-  const height = hasChaise ? chaiseLength : depth;
   const onRight = design.chaiseSide === "right";
   const isBed = rules.shape === "bed";
   const inner = width - ARM * 2;
@@ -54,6 +55,11 @@ export function DesignDrawing({ design, rules, outline = false, dimensions = tru
   const chaiseWidth = Math.min(design.chaiseDepth, width - ARM);
   const chaiseX = onRight ? width - chaiseWidth : 0;
   const margin = dimensions ? MARGIN : 6;
+  // A chosen ottoman stands centred in front of the sofa.
+  const [ottomanWidth, ottomanDepth] = design.ottoman ? design.ottoman.split("x").map(Number) : [0, 0];
+  const ottomanX = (width - ottomanWidth) / 2;
+  const ottomanY = depth + OTTOMAN_GAP;
+  const height = Math.max(hasChaise ? chaiseLength : depth, ottomanDepth ? ottomanY + ottomanDepth : 0);
 
   return (
     <svg className={outline ? "design-drawing outline" : "design-drawing"} viewBox={`${-margin} ${-margin} ${width + margin * 2} ${height + margin * (dimensions ? 1.6 : 2)}`} role="img" aria-label={`${width} × ${depth} ${t.cm}`}>
@@ -61,6 +67,7 @@ export function DesignDrawing({ design, rules, outline = false, dimensions = tru
       <g className="design-piece" style={{ fill: outline ? "#fff" : findSwatch(design.colorCode)?.swatch.color ?? FABRIC_TONE }}>
         <Block x={0} y={0} width={width} height={depth} radius={14} />
         {hasChaise && <Block x={chaiseX} y={0} width={chaiseWidth} height={chaiseLength} radius={14} />}
+        {ottomanDepth > 0 && <Block x={ottomanX} y={ottomanY} width={ottomanWidth} height={ottomanDepth} radius={10} />}
         {isBed ? (
           <>
             <Block x={0} y={0} width={width} height={BACK} radius={8} />
@@ -88,6 +95,7 @@ export function DesignDrawing({ design, rules, outline = false, dimensions = tru
           <Dimension x1={0} y1={-30} x2={width} y2={-30} label={`${width} ${t.cm}`} />
           <Dimension x1={onRight ? -30 : width + 30} y1={0} x2={onRight ? -30 : width + 30} y2={depth} label={`${depth}`} />
           {hasChaise && <Dimension x1={onRight ? width + 30 : -30} y1={0} x2={onRight ? width + 30 : -30} y2={chaiseLength} label={`${chaiseLength}`} />}
+          {ottomanDepth > 0 && !hasChaise && <Dimension x1={ottomanX} y1={ottomanY + ottomanDepth + 30} x2={ottomanX + ottomanWidth} y2={ottomanY + ottomanDepth + 30} label={`${ottomanWidth}`} />}
           {hasChaise && <Dimension x1={chaiseX} y1={chaiseLength + 30} x2={chaiseX + chaiseWidth} y2={chaiseLength + 30} label={`${chaiseWidth}`} />}
         </>
       )}

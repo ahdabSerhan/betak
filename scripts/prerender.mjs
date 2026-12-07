@@ -4,7 +4,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ACCESSIBILITY, CATEGORIES, PRIVACY, SHIPPING, STORE, TERMS, TEXT, PRODUCTS, TYPE_NAMES, detailsOf, pathOf, productRoute, productsIn, sizeExtraTable } from "../seo-build/entry.js";
+import { ACCESSIBILITY, CATEGORIES, OTTOMAN_TYPES, PRIVACY, SHIPPING, STORE, TERMS, TEXT, PRODUCTS, TYPE_NAMES, detailsOf, ottomanTable, pathOf, productRoute, productsIn, sizeExtraTable } from "../seo-build/entry.js";
 import { BRAND, BRAND_EN, SITEMAP_OPEN, breadcrumbs as crumbs, clip, escapeHtml as escape, headTags, itemList, productData, sitemapEntry } from "../server/seo.mjs";
 
 const SITE_URL = (process.env.SITE_URL ?? "https://betak.co.il").replace(/\/$/, "");
@@ -161,6 +161,8 @@ writeFileSync(join(DIST, "size-prices.json"), JSON.stringify(Object.fromEntries(
   const table = sizeExtraTable(product);
   return table ? [[product.id, table]] : [];
 }))));
+// What an ottoman adds to a 3-seat sofa; the server adds it by the product's live type, so new sofas get it too.
+writeFileSync(join(DIST, "ottoman-prices.json"), JSON.stringify({ types: OTTOMAN_TYPES, prices: ottomanTable() }));
 // The whole catalog for the server: it puts the store's own changes over it and writes the Google feed
 // and the pages of changed products from it.
 writeFileSync(join(DIST, "catalog.json"), JSON.stringify({
