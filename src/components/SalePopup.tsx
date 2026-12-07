@@ -1,19 +1,27 @@
 import { useEffect, useRef, useState } from "react";
-import { usePersistentState } from "../hooks/usePersistentState";
 import { money, promoLastDay } from "../lib/format";
 import { useShop } from "../state/ShopContext";
-import { FIRST_TIER, PROMO, promoActive, TOP_TIER } from "../../server/promo.mjs";
+import { FIRST_TIER, promoActive, TOP_TIER } from "../../server/promo.mjs";
 import { Dialog } from "./Dialog";
 
 // How long a new visitor looks at the page before the sale window opens.
 const OPEN_DELAY_MS = 2500;
 
-// The year-end sale window: shown once per visitor, never while the cart is open, and gone after the sale ends.
+// Remembered for this visit only (the browser tab), so the window opens again on every new visit.
+const SEEN_KEY = "betak.sale-popup-seen";
+const seenThisVisit = () => {
+  try {
+    return sessionStorage.getItem(SEEN_KEY) === "1";
+  } catch {
+    return false;
+  }
+};
+
+// The year-end sale window: shown once per visit, never while the cart is open, and gone after the sale ends.
 export function SalePopup({ paused }: { paused: boolean }) {
   const { t, lang } = useShop();
   const p = t.promo;
-  // The key names the sale, so a later sale can be shown again to the same visitors.
-  const [seen, setSeen] = usePersistentState(`betak.sale-popup.${PROMO.endsAt.slice(0, 4)}`, false);
+  const [seen, setSeen] = useState(seenThisVisit);
   const [open, setOpen] = useState(false);
   const shopButton = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
@@ -37,6 +45,11 @@ export function SalePopup({ paused }: { paused: boolean }) {
   // Closing in any way counts as seen, and focus goes back to where the visitor was.
   const close = () => {
     setSeen(true);
+    try {
+      sessionStorage.setItem(SEEN_KEY, "1");
+    } catch {
+      // Storage blocked: the window stays closed until the page reloads.
+    }
     setOpen(false);
     returnFocus.current?.focus?.();
   };
