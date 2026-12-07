@@ -337,8 +337,10 @@ async function mailOrder(order, request) {
 // The order stays saved either way, so the store can still call the customer.
 async function payPage(order, input, request) {
   if (cashier === upay) return upay.paymentUrl(order, siteUrl(request));
-  return invoice4u.paymentUrl(order, siteUrl(request), invoice4u.cleanChoice(input?.pay)).catch((error) => {
+  return invoice4u.paymentUrl(order, siteUrl(request), invoice4u.cleanChoice(input?.pay)).catch(async (error) => {
     console.error(error.message);
+    // The reason is kept on the order, so the store sees it on the orders page.
+    await orders.setPayment(order.id, { ...order.payment, error: error.message.slice(0, 300) }).catch(() => {});
     return "";
   });
 }

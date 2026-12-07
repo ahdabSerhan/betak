@@ -66,6 +66,8 @@ export interface Payment {
   live: boolean;
   amount?: number | null;
   reference?: string;
+  // Why the clearing company gave no payment page, or why it refused the charge.
+  error?: string;
   payments?: string;
   reportedAt?: string;
 }

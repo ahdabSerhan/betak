@@ -105,6 +105,7 @@ function PaymentCell({ order }: { order: Order }) {
       {payment && !payment.live && <small> ({a.test})</small>}
       {payment?.payments && Number(payment.payments) > 1 && <small>{a.installments(payment.payments)}</small>}
       {payment?.reference && <small>{a.reference}: <span dir="ltr">{payment.reference}</span></small>}
+      {payment?.error && <small dir="ltr">{payment.error}</small>}
       {payment && payment.status !== "pending" && <small className="muted">{a.payCheck}</small>}
     </div>
   );
