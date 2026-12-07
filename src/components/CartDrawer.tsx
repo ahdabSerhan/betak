@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { rememberPendingOrder, trackBeginCheckout, trackPurchase, type AnalyticsItem } from "../lib/analytics";
 import { newCheckoutId, reachable, saveDraft, type CheckoutDraft } from "../lib/checkouts";
 import { slotForProduct } from "../lib/designer";
-import { money, whatsappLink } from "../lib/format";
+import { money, promoLastDay, whatsappLink } from "../lib/format";
 import { addressLine, paymentConfig, rememberWhatsApp, saveOrder, type Address, type NewOrder, type PayChoice, type PaymentConfig, type PayWith } from "../lib/orders";
 import { href, productHref } from "../lib/routes";
 import { navigate } from "../hooks/useRoute";
@@ -293,6 +293,7 @@ export function CartDrawer() {
             <>
               <div className="subtotal price"><span>{t.promo.subtotal}</span><span>{money(cartTotal)}</span></div>
               <div className="promo-line price"><span>{t.promo.discount}</span><span dir="ltr">-{money(discount)}</span></div>
+              <small className="sale-terms">{t.promo.terms(promoLastDay(lang))}</small>
             </>
           )}
           <div className="total price">

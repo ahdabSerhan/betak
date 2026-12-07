@@ -1495,3 +1495,4 @@ body:has(.find) .agent-dock { display: none; }
 .drawer .promo-line { display: flex; justify-content: space-between; font-size: 15px; font-weight: 700; color: var(--sale); }
 .promo-hint { margin: 0; font-size: 14px; font-weight: 600; color: var(--sale); }
 .order-discount { display: block; font-size: 13px; color: var(--muted); }
+.sale-terms { font-size: 13px; color: var(--muted); }
