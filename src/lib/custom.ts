@@ -110,10 +110,10 @@ const BED_SIZE_LISTS: Record<number, SizeOption[]> = {
   1715: BED_SIZES, 1991: BED_SIZES, 1997: BED_SIZES, 2004: BED_SIZES, 2007: BED_SIZES, 2020: BED_SIZES,
   1994: MATTRESS_SIZES, 2002: MATTRESS_SIZES,
 };
-// A matching ottoman can be added to any 3-seat sofa, Bolo, Loren and Samatra: 800 ₪, or 600 ₪ for the two small sizes (store's list, Dec 2026).
+// A matching ottoman can be added to any 3-seat sofa, Bolo, Loren, Samatra and Manston: 800 ₪, or 600 ₪ for the two small sizes (store's list, Dec 2026).
 export const OTTOMAN_TYPES: ProductType[] = ["three", "sofaotto"];
-// Other sofas the store also sells with an ottoman: Loren and Samatra (lounge sofas).
-export const OTTOMAN_PRODUCTS = [1865, 1870];
+// Other sofas the store also sells with an ottoman: Loren, Samatra and Manston (lounge sofas).
+export const OTTOMAN_PRODUCTS = [1865, 1870, 1893];
 export const OTTOMAN_SIZES: SizeOption[] = [
   { size: "50x50", extra: 600 }, { size: "60x60", extra: 600 }, { size: "70x70", extra: 800 }, { size: "80x80", extra: 800 },
   { size: "90x90", extra: 800 }, { size: "100x60", extra: 800 }, { size: "100x70", extra: 800 }, { size: "100x80", extra: 800 },
