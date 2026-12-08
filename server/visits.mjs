@@ -6,6 +6,11 @@ import { firestore, fromFields } from "./orders.mjs";
 // Where a visit came from and what it was seen on; anything else is "other".
 export const SOURCES = ["direct", "google", "google-ads", "facebook", "instagram", "whatsapp", "tiktok", "youtube", "bing", "other"];
 export const DEVICES = ["phone", "tablet", "computer"];
+// Steps toward an order, the same list as src/lib/visits.ts.
+export const STEPS = [
+  "product", "fabric", "fabric-missing", "cart", "cart-open", "details", "order-blocked", "order",
+  "designer", "designer-ask", "designer-offline", "search-ask", "whatsapp", "call", "contact",
+];
 // The most days the dashboard reads back, a little over a year.
 const LIST_DAYS = 400;
 // Search engines, link previews and test browsers are not visitors.
@@ -14,25 +19,34 @@ const ROBOT = /bot|crawl|spider|slurp|headless|lighthouse|pagespeed|preview|face
 // Today in Israel, as 2026-12-02, so a day starts at midnight for the store.
 export const israelDay = (date = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" }).format(date);
 
-// The view as the store counts it, or null for a robot or a page name that is not one of the site's.
+// Page names are the app's own route names, e.g. "home", "sofas", "product-1686".
+const isPage = (page) => typeof page === "string" && /^[a-z0-9-]{1,40}$/.test(page) && page !== "admin";
+
+// What one message from the site adds, or null for a robot or anything that is not one of the site's.
+// A message is a page view, a step toward an order ({ step }), or the page a visit left from ({ exit, previous }).
 export function cleanVisit(input, userAgent = "") {
   if (!userAgent || ROBOT.test(userAgent)) return null;
-  const page = typeof input?.page === "string" ? input.page : "";
-  // Page names are the app's own route names, e.g. "home", "sofas", "product-1686".
-  if (!/^[a-z0-9-]{1,40}$/.test(page) || page === "admin") return null;
-  const first = input?.first === true;
+  if (input?.step !== undefined) return STEPS.includes(input.step) ? { step: input.step } : null;
+  if (input?.exit !== undefined) return isPage(input.exit) ? { exit: input.exit, previous: isPage(input.previous) ? input.previous : "" } : null;
+  if (!isPage(input?.page)) return null;
+  const first = input.first === true;
   return {
-    page,
+    page: input.page,
     first,
     source: first ? (SOURCES.includes(input?.source) ? input.source : "other") : "",
     device: first ? (DEVICES.includes(input?.device) ? input.device : "computer") : "",
+    landing: !first && isPage(input.landing) ? input.landing : "",
   };
 }
 
-// The counters one view adds to its day.
+// The counters one message adds to its day.
 function countersOf(view) {
+  if (view.step) return { [`steps.${view.step}`]: 1 };
+  // The exit moves from the page reported before to this one.
+  if (view.exit) return view.previous && view.previous !== view.exit ? { [`exits.${view.exit}`]: 1, [`exits.${view.previous}`]: -1 } : { [`exits.${view.exit}`]: 1 };
   const counters = { views: 1, [`pages.${view.page}`]: 1 };
-  if (view.first) Object.assign(counters, { visits: 1, [`sources.${view.source}`]: 1, [`devices.${view.device}`]: 1 });
+  if (view.first) Object.assign(counters, { visits: 1, [`sources.${view.source}`]: 1, [`devices.${view.device}`]: 1, [`landings.${view.page}`]: 1 });
+  if (view.landing) counters[`continued.${view.landing}`] = 1;
   return counters;
 }
 
@@ -66,7 +80,10 @@ function firestoreStore(cloud) {
 }
 
 // A day with every counter present, so the dashboard never meets a missing one.
-const dayOf = (day) => ({ day: day.day, visits: day.visits ?? 0, views: day.views ?? 0, pages: day.pages ?? {}, sources: day.sources ?? {}, devices: day.devices ?? {} });
+const dayOf = (day) => ({
+  day: day.day, visits: day.visits ?? 0, views: day.views ?? 0, pages: day.pages ?? {}, sources: day.sources ?? {}, devices: day.devices ?? {},
+  steps: day.steps ?? {}, exits: day.exits ?? {}, landings: day.landings ?? {}, continued: day.continued ?? {},
+});
 
 // In-memory store for local runs; everything is gone when the server stops.
 function memoryStore() {

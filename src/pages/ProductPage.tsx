@@ -1,5 +1,6 @@
 import { pieceAlone } from "../lib/designer";
 import { trackViewItem } from "../lib/analytics";
+import { countStep } from "../lib/visits";
 import { lazy, Suspense, useState, type PointerEvent, useEffect } from "react";
 import { Configurator, DesignSummary } from "../components/Configurator";
 import { DesignDrawing } from "../components/DesignDrawing";
@@ -141,7 +142,11 @@ export function ProductPage({ product }: { product: Product }) {
   };
 
   const addAndShowCart = () => {
-    if (missingFabric) return setFabricAsked(fabricAsked + 1);
+    if (missingFabric) {
+      // Counted so the store sees how many visitors meet the fabric requirement.
+      countStep("fabric-missing");
+      return setFabricAsked(fabricAsked + 1);
+    }
     addToCart(product.id, quantity);
     openCart();
   };
