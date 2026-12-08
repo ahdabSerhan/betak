@@ -78,7 +78,7 @@ interface Shop {
   roomFrom: Product | null;
 }
 
-export type OrderSize = { width: number; chaiseLength: number; size: string; ottoman: string } | { mattress: string };
+export type OrderSize = { width: number; chaiseLength: number; size: string; ottoman: string; storage: string } | { mattress: string };
 
 // One message of the conversation with the assistant.
 export interface AgentTurn {
@@ -228,7 +228,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       sizeOf: (product) => {
         if (isMattress(product)) return { mattress: mattressOf(product) };
         const design = designOf(product);
-        return design ? { width: design.width, chaiseLength: design.chaiseLength, size: sizeKey(design), ottoman: design.ottoman } : undefined;
+        return design ? { width: design.width, chaiseLength: design.chaiseLength, size: sizeKey(design), ottoman: design.ottoman, storage: design.storage ? "yes" : "" } : undefined;
       },
       extraOf,
       priceOf,
