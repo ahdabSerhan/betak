@@ -19,6 +19,8 @@ export interface OfferLine {
 export interface Offer {
   id: string;
   lines: OfferLine[];
+  // Delivery and assembly paid now with the order, already in the total (0: paid to the carrier on the day).
+  delivery: number;
   total: number;
 }
 
@@ -49,7 +51,7 @@ export async function listOffers(token: string): Promise<AdminOffer[] | null> {
   return data?.offers ?? null;
 }
 
-export async function createOffer(token: string, offer: Pick<AdminOffer, "label" | "note" | "lines">): Promise<AdminOffer | null> {
+export async function createOffer(token: string, offer: Pick<AdminOffer, "label" | "note" | "lines" | "delivery">): Promise<AdminOffer | null> {
   const { data } = await adminFetch("/api/admin/offers", token, { method: "POST", body: JSON.stringify(offer) }).catch(() => ({ data: null }));
   return data?.offer ?? null;
 }

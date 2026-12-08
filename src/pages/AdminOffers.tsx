@@ -40,14 +40,16 @@ export function AdminOffers({ token }: { token: string }) {
   const [lines, setLines] = useState<OfferLine[]>([]);
   const [label, setLabel] = useState("");
   const [note, setNote] = useState("");
+  // Delivery and assembly charged now with the order; 0 keeps the usual cash-to-carrier note.
+  const [delivery, setDelivery] = useState(0);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [created, setCreated] = useState<AdminOffer | null>(null);
 
   const product = productId ? productById(productId) : undefined;
   const rules = product ? rulesFor(product) : null;
-  const total = lines.reduce((sum, line) => sum + line.price * line.quantity, 0);
-  const listTotal = lines.reduce((sum, line) => sum + line.listPrice * line.quantity, 0);
+  const total = lines.reduce((sum, line) => sum + line.price * line.quantity, 0) + delivery;
+  const listTotal = lines.reduce((sum, line) => sum + line.listPrice * line.quantity, 0) + delivery;
 
   const load = () => listOffers(token).then((found) => {
     setOffers(found ?? []);
@@ -83,13 +85,14 @@ export function AdminOffers({ token }: { token: string }) {
     event.preventDefault();
     if (lines.length === 0) return setNotice(o.empty);
     setBusy(true);
-    const offer = await createOffer(token, { label, note, lines });
+    const offer = await createOffer(token, { label, note, lines, delivery });
     setBusy(false);
     if (!offer) return setNotice(o.saveFailed);
     setCreated(offer);
     setLines([]);
     setLabel("");
     setNote("");
+    setDelivery(0);
     setNotice("");
     load();
   };
@@ -97,6 +100,17 @@ export function AdminOffers({ token }: { token: string }) {
   const copy = async (id: string) => {
     await navigator.clipboard?.writeText(offerLink(id)).catch(() => undefined);
     setNotice(o.copied);
+  };
+
+  // Starts a new cart from a saved one, to change a price or the delivery; the saved link stays as it was.
+  const copyToNew = (offer: AdminOffer) => {
+    setLines(offer.lines.map((line) => ({ ...line })));
+    setLabel(offer.label);
+    setNote(offer.note);
+    setDelivery(offer.delivery ?? 0);
+    setCreated(null);
+    setNotice(o.copiedToNew);
+    window.scrollTo({ top: 0 });
   };
 
   const remove = async (offer: AdminOffer) => {
@@ -176,8 +190,10 @@ export function AdminOffers({ token }: { token: string }) {
                 </li>
               ))}
             </ul>
+            <label>{o.delivery} <input type="number" min="0" value={delivery} onChange={(event) => setDelivery(Math.max(0, Math.round(Number(event.target.value) || 0)))} /></label>
+            <small className="muted">{o.deliveryNote}</small>
             <p><b>{o.total}: {money(total)}</b>{listTotal > total && <span className="muted"> · {o.below(money(listTotal - total))}</span>}</p>
-            <small className="muted">{o.noSale}</small>
+            <small className="muted">{delivery ? o.noSaleDelivery : o.noSale}</small>
           </fieldset>
         )}
 
@@ -202,12 +218,14 @@ export function AdminOffers({ token }: { token: string }) {
                 <b>{offer.label || o.untitled}</b>
                 <small className="muted">{new Date(offer.createdAt).toLocaleString(lang === "he" ? "he-IL" : "en-GB", { dateStyle: "short", timeStyle: "short" })}</small>
                 <small>{offer.lines.map((line) => `${lang === "en" ? line.nameEn || line.name : line.name}${line.quantity > 1 ? ` ×${line.quantity}` : ""}`).join(", ")}</small>
+                {offer.delivery > 0 && <small>{t.offer.delivery}: {money(offer.delivery)}</small>}
                 {offer.note && <small className="muted">{offer.note}</small>}
               </div>
               <b className="price">{money(offer.total)}</b>
               <div className="order-actions">
                 <button type="button" className="btn small" onClick={() => copy(offer.id)}>{o.copy}</button>
                 <a className="btn ghost small" href={offerLink(offer.id)} target="_blank" rel="noopener">{o.open}</a>
+                <button type="button" className="btn ghost small" onClick={() => copyToNew(offer)}>{o.copyToNew}</button>
                 <button type="button" className="btn ghost small" onClick={() => remove(offer)} aria-label={o.remove(offer.label || o.untitled)}>{t.admin.remove.open}</button>
               </div>
             </li>

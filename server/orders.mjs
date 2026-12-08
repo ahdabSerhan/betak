@@ -2,6 +2,7 @@
 // Firestore is reached over its REST API with the Cloud Run service account, so there are no dependencies.
 
 import { promoDiscount } from "./promo.mjs";
+import { deliveryLine } from "./offers.mjs";
 
 const FIRST_ORDER_NUMBER = Number(process.env.FIRST_ORDER_NUMBER ?? 5001);
 const LIST_LIMIT = 1000;
@@ -45,7 +46,9 @@ export function cleanOrder(input, priceOf, offer = null) {
   const address = Object.fromEntries(Object.entries(ADDRESS_FIELDS).map(([key, max]) => [key, text(input?.address?.[key], max)]));
   const elevator = ["yes", "no"].includes(input?.elevator) ? input.elevator : "";
   const payWith = input?.payWith === "card" ? "card" : "phone";
-  const lines = (offer ? offer.lines : Array.isArray(input?.lines) ? input.lines : []).slice(0, 50).map((line) => {
+  // A ready-made cart that charges delivery now carries it as its own line.
+  const offerLines = offer && [...offer.lines, ...(offer.delivery ? [deliveryLine(offer.delivery)] : [])];
+  const lines = (offer ? offerLines : Array.isArray(input?.lines) ? input.lines : []).slice(0, 50).map((line) => {
     const productId = Number.isInteger(line?.productId) ? line.productId : 0;
     return {
       productId,
@@ -71,7 +74,7 @@ export function cleanOrder(input, priceOf, offer = null) {
   const total = subtotal - discount;
   const name = `${firstName} ${lastName}`;
   return {
-    order: { name, firstName, lastName, phone, phone2, email, address, elevator, payWith, note, lines, discount, total, lang: input?.lang === "en" ? "en" : "he", source: "site", read: false, ...(offer && { offerId: offer.id }) },
+    order: { name, firstName, lastName, phone, phone2, email, address, elevator, payWith, note, lines, discount, total, lang: input?.lang === "en" ? "en" : "he", source: "site", read: false, ...(offer && { offerId: offer.id }), ...(offer?.delivery && { deliveryPaid: true }) },
   };
 }
 
