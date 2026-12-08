@@ -174,7 +174,6 @@ export function HeaderSearch({ route }: { route: string }) {
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1a7 7 0 0 0 6-6.9h-2Z" /></svg>
           </button>
         )}
-        <button className="search-ai-tag" aria-label={`${t.search.ai}: ${t.search.go}`}><span aria-hidden="true">✦</span> {t.search.ai}</button>
       </form>
 
       {open && (
@@ -188,7 +187,7 @@ export function HeaderSearch({ route }: { route: string }) {
                   <div className="find-grid">{matches.map((product) => <ProductTile product={product} onPick={close} key={product.id} />)}</div>
                 </>
               )}
-              <button type="button" className="find-ask" onClick={() => void ask(query)}><span aria-hidden="true">✦</span> {t.search.askAi(query.trim())}</button>
+              <button type="button" className="find-ask" onClick={() => void ask(query)}>{t.search.askAi(query.trim())}</button>
             </div>
           ) : turns.length === 0 && !thinking ? (
             // Before anything is asked: ideas for what to search.

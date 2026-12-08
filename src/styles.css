@@ -1137,8 +1137,6 @@ html.a11y-grayscale { filter: grayscale(1); }
 .head-search-box svg { width: 18px; height: 18px; flex: none; fill: currentColor; opacity: .7; }
 .head-search-box input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font: inherit; font-size: 15px; color: var(--ink); padding: 6px 0; text-overflow: ellipsis; }
 .head-search-box input::-webkit-search-cancel-button { display: none; }
-.search-ai-tag { flex: none; cursor: pointer; font: inherit; border: 1.5px solid transparent; border-radius: 999px; background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(90deg, #4285f4, #9b72cb, #d96570, #e3b85c) border-box; color: var(--ink); font-weight: 700; white-space: nowrap; padding: 5px 12px; font-size: 13px; }
-.search-ai-tag span { color: #9b72cb; }
 /* The search container: it hangs from the header in the middle of the page, light like the rest of the site. */
 .find { position: absolute; z-index: 30; inset-block-start: calc(100% + 10px); left: 50%; translate: -50% 0; width: min(860px, calc(100% - 24px)); display: grid; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 30px 70px -24px rgba(29, 22, 18, .5); overflow: hidden; animation: panel-drop .28s cubic-bezier(.2, .7, .2, 1); }
 .find h3 { font-family: var(--body); font-size: 13px; font-weight: 700; letter-spacing: .04em; color: var(--accent-ink); }
@@ -1152,7 +1150,7 @@ html.a11y-grayscale { filter: grayscale(1); }
 /* The row that sends what was typed to the AI. */
 .find-ask { justify-self: stretch; text-align: start; padding: 11px 16px; border: 1.5px solid transparent; border-radius: 14px; background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(90deg, #4285f4, #9b72cb, #d96570, #e3b85c) border-box; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
 .find-ask:hover { background: linear-gradient(#faf6ef, #faf6ef) padding-box, linear-gradient(90deg, #4285f4, #9b72cb, #d96570, #e3b85c) border-box; }
-.find-ask span, .find-spark { color: #9b72cb; }
+.find-spark { color: #9b72cb; }
 /* The questions and answers: each question a heading, each answer a short reply with its products. */
 .find-thread { display: grid; gap: 14px; padding: 18px 20px; max-height: min(60vh, 560px); overflow-y: auto; }
 .find-question { font-family: var(--display) !important; font-size: 20px !important; letter-spacing: 0 !important; color: var(--ink) !important; padding-block-start: 14px; border-block-start: 1px solid var(--line); }
