@@ -23,6 +23,8 @@ export interface Design {
   firmness: Firmness;
   // 3-seat sofas only: the size of the matching ottoman ordered with it (e.g. "80x80"), or "" for none.
   ottoman: string;
+  // Beds only: true when a bedding box (lift-up storage base) is added.
+  storage: boolean;
 }
 
 interface Range {
@@ -45,6 +47,8 @@ export interface DesignRules {
   sizes?: SizeOption[];
   // 3-seat sofas: the ottoman sizes that can be added, and what each adds.
   ottomans?: SizeOption[];
+  // Beds: what adding a bedding box costs (absent when the bed cannot take one).
+  storage?: number;
 }
 
 export interface SizeOption {
@@ -107,7 +111,7 @@ const BED_SIZES: SizeOption[] = [
 ];
 // The beds whose description lists mattress sizes, and which list (Noble and Georgia use the mattresses' one).
 const BED_SIZE_LISTS: Record<number, SizeOption[]> = {
-  1715: BED_SIZES, 1991: BED_SIZES, 1997: BED_SIZES, 2004: BED_SIZES, 2007: BED_SIZES, 2020: BED_SIZES,
+  1715: BED_SIZES, 1991: BED_SIZES, 2077: BED_SIZES, 1997: BED_SIZES, 2004: BED_SIZES, 2007: BED_SIZES, 2020: BED_SIZES,
   1994: MATTRESS_SIZES, 2002: MATTRESS_SIZES,
 };
 // A matching ottoman can be added to any 3-seat sofa, Bolo, Loren, Samatra and Manston: 800 ₪, or 600 ₪ for the two small sizes (store's list, Dec 2026).
@@ -123,6 +127,16 @@ export const OTTOMAN_SIZES: SizeOption[] = [
 export const ottomanTable = (): Record<string, number> => ({ "": 0, ...Object.fromEntries(OTTOMAN_SIZES.map((option) => [option.size, option.extra])) });
 // The extra of a chosen ottoman (0 for none or a size no longer offered).
 export const ottomanExtra = (rules: DesignRules, design: Design) => rules.ottomans?.find((option) => option.size === design.ottoman)?.extra ?? 0;
+
+// A bedding box can be added to any bed for 750 ₪ (store, Dec 2026); a few beds already come with one.
+export const STORAGE_EXTRA = 750;
+export const STORAGE_TYPES: ProductType[] = BED_TYPES;
+// Dumbo, Moscow and Tokyo are built with a bedding box.
+export const STORAGE_INCLUDED = [2009, 2014, 2017];
+// What each bedding box choice adds, for the server ("" is none).
+export const storageTable = (): Record<string, number> => ({ "": 0, yes: STORAGE_EXTRA });
+// The extra of an added bedding box (0 when none is added or the bed cannot take one).
+export const storageExtra = (rules: DesignRules, design: Design) => (design.storage && rules.storage) || 0;
 
 export const isMattress = (product: Product) => product.type === "mattress";
 // A saved size that is no longer offered falls back to the listed one.
@@ -146,7 +160,7 @@ export function rulesFor(product: Product): DesignRules | null {
     return { shape: "seat", width, depths: ARMCHAIR_DEPTHS, seats: [], chaise: null, priceBase: {}, standardWidth: listed ? within(listed, width) : undefined };
   }
   if (SEAT_TYPES.includes(type)) return { shape: "seat", width: { min: 50, max: 160, step: 5 }, depths: [], seats: [], chaise: null, priceBase: {} };
-  if (BED_TYPES.includes(type)) return { shape: "bed", width: { min: 120, max: 200, step: 20 }, depths: [190, 200], seats: [], chaise: null, priceBase: {}, sizes: BED_SIZE_LISTS[product.id] };
+  if (BED_TYPES.includes(type)) return { shape: "bed", width: { min: 120, max: 200, step: 20 }, depths: [190, 200], seats: [], chaise: null, priceBase: {}, sizes: BED_SIZE_LISTS[product.id], storage: STORAGE_INCLUDED.includes(product.id) ? undefined : STORAGE_EXTRA };
   return null;
 }
 
@@ -169,10 +183,11 @@ const extraFor = (size: number, base: number) => Math.ceil(Math.max(0, size - ba
 // A design's size as a size list names it, e.g. "160x200".
 export const sizeKey = (design: Pick<Design, "width" | "depth">) => `${design.width}x${design.depth}`;
 
-// What the chosen size (and ottoman, if any) adds to the listed price.
+// What the chosen size (and ottoman or bedding box, if any) adds to the listed price.
 export function sizeExtra(rules: DesignRules, design: Design): number {
-  if (rules.sizes) return rules.sizes.find((option) => option.size === sizeKey(design))?.extra ?? 0;
-  return Object.entries(rules.priceBase).reduce((sum, [key, base]) => sum + extraFor(design[key as keyof PriceBase], base), 0) + ottomanExtra(rules, design);
+  const options = ottomanExtra(rules, design) + storageExtra(rules, design);
+  if (rules.sizes) return (rules.sizes.find((option) => option.size === sizeKey(design))?.extra ?? 0) + options;
+  return Object.entries(rules.priceBase).reduce((sum, [key, base]) => sum + extraFor(design[key as keyof PriceBase], base), 0) + options;
 }
 
 // Each size the visitor can pick and what it adds, for the server to price orders with, e.g. { width: { "310": 100 } }.
@@ -209,6 +224,7 @@ export function standardDesign(product: Product, rules: DesignRules): Design {
     colorCode: "",
     firmness: "medium",
     ottoman: "",
+    storage: false,
   };
 }
 
@@ -217,7 +233,9 @@ export function savedDesign(product: Product, rules: DesignRules, saved: Partial
   const standard = standardDesign(product, rules);
   // An ottoman this product does not offer is dropped.
   const merged = { ...standard, ...saved };
-  const design = rules.ottomans?.some((option) => option.size === merged.ottoman) ? merged : { ...merged, ottoman: "" };
+  const withOttoman = rules.ottomans?.some((option) => option.size === merged.ottoman) ? merged : { ...merged, ottoman: "" };
+  // So is a bedding box on a bed that cannot take one.
+  const design = { ...withOttoman, storage: Boolean(rules.storage && withOttoman.storage) };
   // A bed size that is not on its list goes back to the listed one.
   if (rules.sizes && !rules.sizes.some((option) => option.size === sizeKey(design))) return { ...design, width: standard.width, depth: standard.depth };
   return { ...design, width: within(design.width, rules.width), depth: rules.depths.length > 0 ? nearest(design.depth, rules.depths) : design.depth, chaiseLength: rules.chaise ? within(design.chaiseLength, rules.chaise) : design.chaiseLength };
@@ -244,7 +262,9 @@ export function designCode(product: Product, design: Design): string {
   const color = cleanColorCode(design);
   // The ottoman, marked O, when one was added.
   const ottoman = design.ottoman && `O${design.ottoman}`;
-  return [product.sku ?? product.id, size, design.seats || null, chaise, color && `F(${color})`, design.firmness[0].toUpperCase(), ottoman].filter(Boolean).join("-");
+  // The bedding box, marked S, when one was added.
+  const storage = design.storage && "S";
+  return [product.sku ?? product.id, size, design.seats || null, chaise, color && `F(${color})`, design.firmness[0].toUpperCase(), ottoman, storage].filter(Boolean).join("-");
 }
 
 interface DesignWords {
@@ -254,6 +274,7 @@ interface DesignWords {
   seatsCount: (seats: number) => string;
   chaiseOn: (side: Side, length: number, depth: number) => string;
   ottomanWith: (size: string) => string;
+  storageWith: string;
 }
 
 // The chosen fabric as text, e.g. "Fabric: Flamingo 2409" (null when not chosen yet).
@@ -270,6 +291,7 @@ export function describeDesign(design: Design, rules: DesignRules, words: Design
     fabricText(design, words, lang),
     words.firmness[design.firmness],
     design.ottoman && words.ottomanWith(`${sizeLabel(design.ottoman)} ${words.cm}`),
+    design.storage && words.storageWith,
   ].filter(Boolean).join(" · ");
 }
 
@@ -296,6 +318,7 @@ export function designRows(product: Product, design: Design, rules: DesignRules,
     [t.fabricLabel, design.colorCode ? swatchLabel(design.colorCode, lang) : t.colorCodeMissing],
     [t.configSteps.firmness, t.firmness[design.firmness]],
     ...(rules.ottomans ? [[t.ottoman, design.ottoman ? `${sizeLabel(design.ottoman)} ${t.cm}` : t.ottomanNone] as SpecRow] : []),
+    ...(rules.storage ? [[t.storage, design.storage ? t.storageYes : t.storageNo] as SpecRow] : []),
     [t.specCode, designCode(product, design)],
   ];
 }

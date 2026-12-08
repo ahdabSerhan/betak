@@ -2562,13 +2562,11 @@
   },
   "specs": {
    "he": [
-    "ארגז מצעים בתוספת 699 ₪",
     "מיטה מופרדת (יהודית) עם ארגז מצעים בתוספת 950 ₪",
     "בדים: בד רחיץ, קטיפה או בוקלה, במבחר צבעים",
     "ניתן להזמין במידות וצבעים אחרים"
    ],
    "en": [
-    "Bedding box for an extra 699 ₪",
     "Split (twin-top) version with bedding box for an extra 950 ₪",
     "Fabrics: washable fabric, velvet or bouclé, in a wide choice of colours",
     "Can be ordered in other sizes and colours"
@@ -3579,6 +3577,32 @@
     "Mattress size: 80×190 cm",
     "Pull-out trundle bed",
     "Can be ordered in any size and colour"
+   ]
+  }
+ },
+ "2077": {
+  "description": {
+   "he": [
+    "מיטה זוגית בריפוד דמוי עור בגוון חום קוניאק, עם ראש מיטה גבוה בתפרים מרובעים וכפתורים.",
+    "בתמונות היא עם תוספת ארגז מצעים: הבסיס נפתח בקלות בעזרת רצועת אחיזה ובוכנות הרמה, ומתחתיו מקום אחסון גדול. עומדת על רגלי מתכת שחורות."
+   ],
+   "en": [
+    "A double bed upholstered in cognac-brown faux leather, with a tall headboard in square stitching and buttons.",
+    "Pictured with the bedding box option: the base lifts easily with a pull strap and gas lifts, revealing a large storage space. It stands on black metal legs."
+   ]
+  },
+  "specs": {
+   "he": [
+    "ריפוד: דמוי עור, בגוון חום",
+    "ראש מיטה מרופד בתפרים וכפתורים",
+    "בתמונות: עם ארגז מצעים ובסיס נפתח על בוכנות (בתוספת)",
+    "רגלי מתכת שחורות"
+   ],
+   "en": [
+    "Upholstery: brown faux leather",
+    "Upholstered headboard with stitching and buttons",
+    "Pictured with the bedding box and gas-lift base (optional extra)",
+    "Black metal legs"
    ]
   }
  }

@@ -127,6 +127,8 @@ const PRICES = existsSync(join(SITE_ROOT, "prices.json")) ? JSON.parse(readFileS
 const SIZE_PRICES = existsSync(join(SITE_ROOT, "size-prices.json")) ? JSON.parse(readFileSync(join(SITE_ROOT, "size-prices.json"), "utf8")) : {};
 // What a matching ottoman adds to a sofa, by its size, and which product types offer one.
 const OTTOMAN_PRICES = existsSync(join(SITE_ROOT, "ottoman-prices.json")) ? JSON.parse(readFileSync(join(SITE_ROOT, "ottoman-prices.json"), "utf8")) : { types: [], prices: {} };
+// What a bedding box adds to a bed, which bed types offer one, and the beds built with one.
+const STORAGE_PRICES = existsSync(join(SITE_ROOT, "storage-prices.json")) ? JSON.parse(readFileSync(join(SITE_ROOT, "storage-prices.json"), "utf8")) : { types: [], included: [], prices: {} };
 
 // --- The live catalog: the built-in products with the store's own changes over them ----------------
 
@@ -197,12 +199,13 @@ function currentPrice(productId) {
 }
 // The product's type right now (the store may have changed it or added the product).
 const currentType = (productId) => (saved.products.find((item) => item.id === Number(productId)) ?? BUILT_IN_BY_ID.get(Number(productId)))?.type;
-// What each chosen size adds; sofas sold with an ottoman also price the one added to them.
+// What each chosen size adds; sofas sold with an ottoman also price the one added to them, and beds a bedding box.
 function sizePricesOf(productId) {
-  const sizes = SIZE_PRICES[productId];
-  const offered = OTTOMAN_PRICES.types.includes(currentType(productId)) || OTTOMAN_PRICES.products?.includes(Number(productId));
-  if (!offered) return sizes;
-  return { ...sizes, ottoman: OTTOMAN_PRICES.prices };
+  const type = currentType(productId);
+  const ottoman = OTTOMAN_PRICES.types.includes(type) || OTTOMAN_PRICES.products?.includes(Number(productId));
+  const storage = STORAGE_PRICES.types.includes(type) && !STORAGE_PRICES.included.includes(Number(productId));
+  if (!ottoman && !storage) return SIZE_PRICES[productId];
+  return { ...SIZE_PRICES[productId], ...(ottoman && { ottoman: OTTOMAN_PRICES.prices }), ...(storage && { storage: STORAGE_PRICES.prices }) };
 }
 const priceOf = (productId, size) => linePrice(currentPrice(productId), sizePricesOf(productId), size);
 
