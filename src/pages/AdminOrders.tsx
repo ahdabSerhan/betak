@@ -5,6 +5,7 @@ import { STORE } from "../data/store";
 import { money } from "../lib/format";
 import { AdminDashboard } from "./AdminDashboard";
 import { listCheckouts, markHandled, type Checkout } from "../lib/checkouts";
+import { AdminClearTests } from "./AdminClearTests";
 import { listMessages, markMessageRead, type Message } from "../lib/messages";
 import { listVisits, skipOwnVisits, type VisitDay } from "../lib/visits";
 import { addressLine, adminConfig, adminLogin, editOrder, importOrders, listOrders, markRead, type AdminStatus, type Order, type OrderEdit, type OrderLine } from "../lib/orders";
@@ -434,6 +435,7 @@ export function AdminOrders({ page = "orders" }: { page?: AdminPage }) {
   const [passwordLogin, setPasswordLogin] = useState(false);
   const [editing, setEditing] = useState<Order | null>(null);
   const [viewing, setViewing] = useState<Order | null>(null);
+  const [clearing, setClearing] = useState(false);
   const [importNote, setImportNote] = useState("");
   const [visits, setVisits] = useState<VisitDay[]>([]);
   const importRef = useRef<HTMLInputElement>(null);
@@ -598,6 +600,7 @@ export function AdminOrders({ page = "orders" }: { page?: AdminPage }) {
       )}
 
       {viewing && <AdminOrderSheet order={viewing} token={token} onClose={() => setViewing(null)} />}
+      {clearing && <AdminClearTests token={token} orders={orders} checkouts={checkouts} onBackup={(tests) => exportCsv(tests, headings, a, t.checkout)} onDone={() => { load(); loadCheckouts(); }} onClose={() => setClearing(false)} />}
       {editing && <AdminOrderEdit order={editing} onSave={(edit) => onSaveEdit(editing, edit)} onClose={() => setEditing(null)} />}
 
       {token && page === "orders" && view === "messages" && <MessagesPanel status={messagesStatus} messages={messages} onRead={onMessageRead} onRefresh={loadMessages} />}
@@ -614,6 +617,7 @@ export function AdminOrders({ page = "orders" }: { page?: AdminPage }) {
             <button className="btn small" onClick={() => exportCsv(shown, headings, a, t.checkout)} disabled={shown.length === 0}>{a.export}</button>
             <button className="btn ghost small" onClick={() => importRef.current?.click()}>{a.importOld}</button>
             <input ref={importRef} type="file" accept=".xls,.html" hidden onChange={(event) => onImport(event.target.files?.[0])} />
+            <button className="btn ghost small" onClick={() => setClearing(true)} disabled={status !== "ok" || checkoutsStatus !== "ok"}>{a.clear.open}</button>
           </div>
           {importNote && <p role="status" className="muted">{importNote}</p>}
           <p role="status" className="muted">
