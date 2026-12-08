@@ -82,9 +82,9 @@ function firestoreStore(cloud) {
       return rows.filter((row) => row.document).map(({ document }) => ({ ...fromFields(document.fields), id: document.name.split("/").pop() }));
     },
 
-    // Moves test checkouts out of the tracking page, to "testCheckouts".
+    // Moves deleted checkouts out of the tracking page, to "deletedCheckouts".
     async archive(ids) {
-      return moveDocuments(cloudStore, "checkouts", "testCheckouts", ids);
+      return moveDocuments(cloudStore, "checkouts", "deletedCheckouts", ids);
     },
 
     async setHandled(id, handled) {

@@ -16,6 +16,48 @@ interface ClearProps {
   onClose: () => void;
 }
 
+// Moves orders and checkouts out of the admin (kept aside as deletedOrders/deletedCheckouts in Firestore).
+async function deleteRecords(token: string, orders: string[], checkouts: string[]): Promise<{ data: { orders: number; checkouts: number } | null }> {
+  return adminFetch("/api/admin/orders/delete", token, { method: "POST", body: JSON.stringify({ orders, checkouts }) }).catch(() => ({ data: null }));
+}
+
+// What one delete covers: an order (with the checkout it came from) or an unfinished checkout.
+export interface DeleteRequest {
+  title: string;
+  orders: string[];
+  checkouts: string[];
+}
+
+// Asks before deleting one order or one unfinished checkout.
+export function ConfirmDelete({ token, request, onDeleted, onClose }: { token: string; request: DeleteRequest; onDeleted: () => void; onClose: () => void }) {
+  const r = useShop().t.admin.remove;
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  const onConfirm = async () => {
+    setBusy(true);
+    const { data } = await deleteRecords(token, request.orders, request.checkouts);
+    setBusy(false);
+    if (!data) return setFailed(true);
+    onDeleted();
+    onClose();
+  };
+
+  return (
+    <Dialog label={r.title(request.title)} onClose={onClose} narrow>
+      <div className="order-edit">
+        <h2>{r.title(request.title)}</h2>
+        <p>{r.question}</p>
+        {failed && <p role="alert">{r.failed}</p>}
+        <footer>
+          <button type="button" className="btn danger" onClick={onConfirm} disabled={busy}>{busy ? r.working : r.confirm}</button>
+          <button type="button" className="btn ghost" onClick={onClose}>{r.cancel}</button>
+        </footer>
+      </div>
+    </Dialog>
+  );
+}
+
 // Saves a text file in the browser.
 function download(name: string, text: string) {
   const link = document.createElement("a");
@@ -62,7 +104,7 @@ export function AdminClearTests({ token, orders, checkouts, onBackup, onDone, on
     if (!ready) return;
     setBusy(true);
     const body = { orders: tests.map((order) => order.id), checkouts: checkouts.map((item) => item.id) };
-    const { data } = await adminFetch("/api/admin/orders/clear", token, { method: "POST", body: JSON.stringify(body) }).catch(() => ({ data: null }));
+    const { data } = await deleteRecords(token, body.orders, body.checkouts);
     setBusy(false);
     setNote(data ? c.done(data.orders, data.checkouts) : c.failed);
     if (data) onDone();

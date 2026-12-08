@@ -192,7 +192,7 @@ export function firestore({ getToken, getProject }, { database = DATABASE, prefi
 // How many writes go in one commit (Firestore takes up to 500); even, so a copy and its delete stay together.
 const MOVE_BATCH = 400;
 
-// Moves documents to another collection, e.g. test orders to "testOrders": each is copied as it is, then
+// Moves documents to another collection, e.g. deleted orders to "deletedOrders": each is copied as it is, then
 // removed from where it was. Nothing is lost, and the copies can be brought back by hand.
 export async function moveDocuments({ call, docName }, from, to, ids) {
   const writes = [];
@@ -271,9 +271,9 @@ function firestoreStore(cloud) {
       await call(`/orders/${encodeURIComponent(id)}?updateMask.fieldPaths=read&currentDocument.exists=true`, { method: "PATCH", body: { fields: toFields({ read }) } });
     },
 
-    // Moves test orders out of the list, to "testOrders". The order counter is left as it is.
+    // Moves deleted orders out of the list, to "deletedOrders". The order counter is left as it is.
     async archive(ids) {
-      return moveDocuments({ call, docName }, "orders", "testOrders", ids);
+      return moveDocuments({ call, docName }, "orders", "deletedOrders", ids);
     },
 
     // Only the edited fields are written, so the payment and the dates stay as they were.
