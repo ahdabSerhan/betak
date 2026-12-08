@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Product } from "../data/catalog";
 import { swatchLabel } from "../data/fabrics";
-import { designRows, EXTRA_PER_STEP, EXTRA_STEP_CM, FIRMNESS, seatChoices, SHOW_SEATS, sizeKey, sizeLabel, withWidth, type Design, type DesignRules } from "../lib/custom";
+import { designRows, hasFirmness, EXTRA_PER_STEP, EXTRA_STEP_CM, FIRMNESS, seatChoices, SHOW_SEATS, sizeKey, sizeLabel, withWidth, type Design, type DesignRules } from "../lib/custom";
 
 // "160x200" as the width and length of a design.
 const sizeOf = (size: string) => {
@@ -85,7 +85,9 @@ export function DesignSummary({ product, design, rules }: { product: Product; de
 export function Configurator({ product, design, rules, onChange, onReset, fabricAsked = 0 }: ConfiguratorProps) {
   const { t } = useShop();
   const fabricStep = useRef<HTMLDivElement>(null);
-  const steps: Step[] = SHOW_SEATS && rules.seats.length > 0 ? ["size", "seats", "fabric", "firmness"] : ["size", "fabric", "firmness"];
+  // Seats only when shown and offered; seat softness only for pieces with a seat (not beds).
+  const steps: Step[] = (["size", "seats", "fabric", "firmness"] as Step[])
+    .filter((step) => (step !== "seats" || (SHOW_SEATS && rules.seats.length > 0)) && (step !== "firmness" || hasFirmness(rules)));
   const [open, setOpen] = useState<Step | null>("size");
   const change = (part: Partial<Design>) => onChange({ ...design, ...part });
 
