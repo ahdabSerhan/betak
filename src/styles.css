@@ -1504,3 +1504,17 @@ body:has(.find) .agent-dock { display: none; }
 .clear-step p { margin: 0; }
 .btn.danger { background: #a4161a; border-color: #a4161a; color: #fff; }
 .btn.danger:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* Ready-made carts: the store's page that builds them, and how one shows in the customer's cart. */
+.admin-offers { display: grid; gap: 18px; margin-block-start: 18px; }
+.offer-created { display: grid; gap: 10px; padding: 14px; border: 2px solid var(--whatsapp); border-radius: 8px; background: var(--surface); }
+.offer-created input { font: inherit; padding: 9px 12px; border: 1px solid var(--muted); border-radius: 4px; }
+.offer-add { display: flex; flex-wrap: wrap; align-items: end; gap: 14px; }
+.offer-add input { inline-size: 90px; }
+.offer-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.offer-lines li { display: grid; grid-template-columns: minmax(0, 1fr) 170px auto; gap: 12px; align-items: end; padding-block-end: 10px; border-block-end: 1px solid var(--line); }
+.offer-lines li div, .offer-list li div { display: grid; gap: 2px; }
+.offer-list li { grid-template-columns: minmax(0, 1fr) auto auto; }
+.offer-head { display: grid; gap: 4px; padding: 12px 14px; margin-block-end: 8px; border-radius: 8px; background: var(--paper); border-inline-start: 4px solid var(--accent); }
+.offer-head .link { justify-self: start; }
+@media (max-width: 640px) { .offer-lines li, .offer-list li { grid-template-columns: 1fr; } }

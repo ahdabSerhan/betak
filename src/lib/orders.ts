@@ -57,6 +57,8 @@ export interface NewOrder {
   lines: OrderLine[];
   // The draft this checkout saved while the customer typed; the server removes it once the order is in.
   checkoutId?: string;
+  // The store's ready-made cart the order comes from; the server prices it from that cart.
+  offer?: string;
 }
 
 // What the clearing company reported about a card payment; orders from before card payments have none.
@@ -73,7 +75,7 @@ export interface Payment {
 }
 
 // Older orders have only a name, phone, email and note, so the newer fields are optional.
-export interface Order extends Omit<NewOrder, "firstName" | "lastName" | "phone2" | "address" | "elevator" | "payWith" | "checkoutId"> {
+export interface Order extends Omit<NewOrder, "firstName" | "lastName" | "phone2" | "address" | "elevator" | "payWith" | "checkoutId" | "offer"> {
   id: string;
   number: number;
   name: string;

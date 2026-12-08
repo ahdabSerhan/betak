@@ -12,6 +12,8 @@ export interface CheckoutDraft {
   payWith: PayWith;
   lang: string;
   lines: OrderLine[];
+  // The store's ready-made cart these lines come from, if any.
+  offer?: string;
 }
 
 export interface Checkout {
