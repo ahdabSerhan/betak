@@ -138,6 +138,9 @@ export const storageTable = (): Record<string, number> => ({ "": 0, yes: STORAGE
 // The extra of an added bedding box (0 when none is added or the bed cannot take one).
 export const storageExtra = (rules: DesignRules, design: Design) => (design.storage && rules.storage) || 0;
 
+// Beds have no seat, so they skip the seat softness choice (store, Dec 2026).
+export const hasFirmness = (rules: DesignRules) => rules.shape !== "bed";
+
 export const isMattress = (product: Product) => product.type === "mattress";
 // A saved size that is no longer offered falls back to the listed one.
 export const mattressSize = (saved?: string) => MATTRESS_SIZES.find((option) => option.size === saved) ?? MATTRESS_SIZES[0];
@@ -264,7 +267,10 @@ export function designCode(product: Product, design: Design): string {
   const ottoman = design.ottoman && `O${design.ottoman}`;
   // The bedding box, marked S, when one was added.
   const storage = design.storage && "S";
-  return [product.sku ?? product.id, size, design.seats || null, chaise, color && `F(${color})`, design.firmness[0].toUpperCase(), ottoman, storage].filter(Boolean).join("-");
+  // The seat softness (S/M/F), for pieces that have a seat.
+  const rules = rulesFor(product);
+  const firmness = (!rules || hasFirmness(rules)) && design.firmness[0].toUpperCase();
+  return [product.sku ?? product.id, size, design.seats || null, chaise, color && `F(${color})`, firmness, ottoman, storage].filter(Boolean).join("-");
 }
 
 interface DesignWords {
@@ -289,7 +295,7 @@ export function describeDesign(design: Design, rules: DesignRules, words: Design
     SHOW_SEATS && design.seats > 0 && words.seatsCount(design.seats),
     rules.chaise && words.chaiseOn(design.chaiseSide, design.chaiseLength, design.chaiseDepth),
     fabricText(design, words, lang),
-    words.firmness[design.firmness],
+    hasFirmness(rules) && words.firmness[design.firmness],
     design.ottoman && words.ottomanWith(`${sizeLabel(design.ottoman)} ${words.cm}`),
     design.storage && words.storageWith,
   ].filter(Boolean).join(" · ");
@@ -316,7 +322,7 @@ export function designRows(product: Product, design: Design, rules: DesignRules,
     ...chaise,
     ...(SHOW_SEATS && rules.seats.length > 0 ? [[t.specSeats, t.seatsCount(design.seats)] as SpecRow] : []),
     [t.fabricLabel, design.colorCode ? swatchLabel(design.colorCode, lang) : t.colorCodeMissing],
-    [t.configSteps.firmness, t.firmness[design.firmness]],
+    ...(hasFirmness(rules) ? [[t.configSteps.firmness, t.firmness[design.firmness]] as SpecRow] : []),
     ...(rules.ottomans ? [[t.ottoman, design.ottoman ? `${sizeLabel(design.ottoman)} ${t.cm}` : t.ottomanNone] as SpecRow] : []),
     ...(rules.storage ? [[t.storage, design.storage ? t.storageYes : t.storageNo] as SpecRow] : []),
     [t.specCode, designCode(product, design)],
