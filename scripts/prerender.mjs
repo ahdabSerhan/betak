@@ -133,7 +133,7 @@ const pages = [
   writePage({
     route: "home",
     title: HOME_TITLE,
-    description: clip(`${BRAND}: ${CATEGORIES.map((category) => category.he).join(", ")} במחירים משתלמים, ועיצוב חדר בעזרת בינה מלאכותית. ${DELIVERY}`),
+    description: clip(`${BRAND}: ${CATEGORIES.map((category) => category.he).join(", ")} במחירים משתלמים, ועיצוב חדר שלם אונליין. ${DELIVERY}`),
     image: "/img/hero1.webp",
     body: `<h1>${escape(HOME_TITLE)}</h1><ul>${PRODUCTS.filter((product) => product.featured).map(productLine).join("")}</ul>`,
     data: storeData(),
