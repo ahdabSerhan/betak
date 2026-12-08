@@ -85,7 +85,7 @@ export function orderSheet(order, siteUrl, { customer = false } = {}) {
 ${order.lines.map((line) => itemRow(line, siteUrl)).join("\n")}
 <tr><td style="${CELL}" colspan="4">${escape(t.subtotal)}</td><td style="${CELL}">${money(order.total + discount)}</td></tr>
 ${discount ? `<tr><td style="${CELL};color:#1e7d32" colspan="4">${escape(t.discount)}</td><td style="${CELL};color:#1e7d32;white-space:nowrap"><span dir="ltr">-${money(discount)}</span></td></tr>` : ""}
-<tr><td style="${CELL}" colspan="3">${escape(t.delivery)}</td><td style="${CELL}">${escape(t.shipping)}</td><td style="${CELL}">${money(0)}</td></tr>
+${order.deliveryPaid ? "" : `<tr><td style="${CELL}" colspan="3">${escape(t.delivery)}</td><td style="${CELL}">${escape(t.shipping)}</td><td style="${CELL}">${money(0)}</td></tr>`}
 <tr><td style="${CELL};font-weight:bold" colspan="4">${escape(t.total)}</td><td style="${CELL};font-weight:bold">${money(order.total)}</td></tr>
 </table>
 <p style="margin:10px 0">${escape(t.time)}: ${escape(when)}</p>

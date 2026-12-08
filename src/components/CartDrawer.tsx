@@ -134,9 +134,10 @@ export function CartDrawer() {
     `${c.elevator} ${details.elevator === "yes" ? c.yes : c.no}`,
     ...cartLines.map(({ product, quantity }) => `• ${nameOf(product)}${product.sku ? ` (${product.sku})` : ""} ×${quantity} ${money(priceOf(product) * quantity)}${designNote(product) ? `\n   ${designNote(product)}` : ""}`),
     ...(offer?.lines ?? []).map((line) => `• ${line.name}${line.sku ? ` (${line.sku})` : ""} ×${line.quantity} ${money(line.price * line.quantity)}${line.design ? `\n   ${line.design}` : ""}`),
+    ...(offer?.delivery ? [`• ${t.offer.delivery} ${money(offer.delivery)}`] : []),
     ...(discount ? [`${t.promo.subtotal}: ${money(cartTotal)}`, `${t.promo.discount}: -${money(discount)}`] : []),
     `${t.total}: ${money(toPay)}`,
-    t.delivery,
+    ...(offer?.delivery ? [] : [t.delivery]),
     ...(details.note.trim() ? [details.note.trim()] : []),
   ].join("\n");
 
@@ -249,6 +250,14 @@ export function CartDrawer() {
             </div>
           )}
           {offer?.lines.map((line, index) => <OfferRow line={line} key={index} />)}
+          {/* Delivery the store charges now with this cart, instead of cash to the carrier. */}
+          {offer?.delivery ? (
+            <div className="line">
+              <span />
+              <div><b>{t.offer.delivery}</b></div>
+              <b className="price">{money(offer.delivery)}</b>
+            </div>
+          ) : null}
           {cartLines.map((line) => <CartRow line={line} key={line.product.id} />)}
           {hasItems && (
             // The submit button sits in the footer so it is always in view.
@@ -350,7 +359,7 @@ export function CartDrawer() {
           {/* Below a step of the sale, the cart says how much more gets its discount. */}
           {hasItems && next && <p className="promo-hint">{t.promo.toGo(money(next.minimum - cartTotal), money(next.amount))}</p>}
           {/* Delivery is not charged on the site: the customer pays the carrier on the day. */}
-          {hasItems && <p className="delivery-note">{t.delivery}</p>}
+          {hasItems && !offer?.delivery && <p className="delivery-note">{t.delivery}</p>}
           {hasItems && (
             <>
               <button className={payWith === "card" ? "btn" : "btn wa"} form="order-form" disabled={sending}>{sending ? t.orderSending : payWith === "card" ? c.toPayment : c.sendPhone}</button>

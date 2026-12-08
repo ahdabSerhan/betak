@@ -41,16 +41,22 @@ function cleanLine(line) {
 export function cleanOffer(input) {
   const lines = (Array.isArray(input?.lines) ? input.lines : []).slice(0, MAX_LINES).map(cleanLine).filter((line) => line.name && line.productId);
   if (lines.length === 0) return null;
+  // Delivery and assembly the customer pays now with the order (0: paid to the carrier on the day, as usual).
+  const delivery = Math.max(0, Math.round(Number(input?.delivery) || 0));
   return {
     label: text(input?.label, 80),
     note: text(input?.note, 500),
     lines,
-    total: lines.reduce((sum, line) => sum + line.price * line.quantity, 0),
+    delivery,
+    total: lines.reduce((sum, line) => sum + line.price * line.quantity, 0) + delivery,
   };
 }
 
+// The delivery a ready-made cart charges now, as an order line.
+export const deliveryLine = (amount) => ({ productId: 0, name: "הובלה והרכבה", sku: "", design: "", specs: [], quantity: 1, price: amount });
+
 // What the customer's browser gets: the lines and the total, without the store's own label or note.
-export const publicOffer = (offer) => ({ id: offer.id, lines: offer.lines, total: offer.total });
+export const publicOffer = (offer) => ({ id: offer.id, lines: offer.lines, delivery: offer.delivery ?? 0, total: offer.total });
 
 function firestoreStore(cloud) {
   const cloudStore = firestore(cloud);
