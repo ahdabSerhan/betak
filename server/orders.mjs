@@ -189,6 +189,25 @@ export function firestore({ getToken, getProject }, { database = DATABASE, prefi
   return { call, docName };
 }
 
+// How many writes go in one commit (Firestore takes up to 500); even, so a copy and its delete stay together.
+const MOVE_BATCH = 400;
+
+// Moves documents to another collection, e.g. deleted orders to "deletedOrders": each is copied as it is, then
+// removed from where it was. Nothing is lost, and the copies can be brought back by hand.
+export async function moveDocuments({ call, docName }, from, to, ids) {
+  const writes = [];
+  for (const id of ids) {
+    const document = await call(`/${from}/${encodeURIComponent(id)}`);
+    if (!document) continue;
+    writes.push({ update: { name: await docName(`${to}/${id}`), fields: document.fields ?? {} } }, { delete: document.name });
+  }
+  const moved = writes.length / 2;
+  for (let start = 0; start < writes.length; start += MOVE_BATCH) {
+    await call(":commit", { method: "POST", body: { writes: writes.slice(start, start + MOVE_BATCH) } });
+  }
+  return moved;
+}
+
 // Firestore store for orders.
 function firestoreStore(cloud) {
   const { call, docName } = firestore(cloud);
@@ -252,6 +271,11 @@ function firestoreStore(cloud) {
       await call(`/orders/${encodeURIComponent(id)}?updateMask.fieldPaths=read&currentDocument.exists=true`, { method: "PATCH", body: { fields: toFields({ read }) } });
     },
 
+    // Moves deleted orders out of the list, to "deletedOrders". The order counter is left as it is.
+    async archive(ids) {
+      return moveDocuments({ call, docName }, "orders", "deletedOrders", ids);
+    },
+
     // Only the edited fields are written, so the payment and the dates stay as they were.
     async update(id, changes) {
       const mask = EDIT_FIELDS.map((field) => `updateMask.fieldPaths=${field}`).join("&");
@@ -262,10 +286,12 @@ function firestoreStore(cloud) {
 
 // In-memory store for local runs; everything is gone when the server stops.
 function memoryStore() {
-  const orders = [];
+  let orders = [];
+  let last = FIRST_ORDER_NUMBER - 1;
   return {
+    // Numbers carry on after test orders are cleared, as in Firestore.
     async add(order) {
-      const saved = { ...order, number: FIRST_ORDER_NUMBER + orders.length, createdAt: new Date().toISOString() };
+      const saved = { ...order, number: ++last, createdAt: new Date().toISOString() };
       saved.id = String(saved.number);
       orders.unshift(saved);
       return saved;
@@ -293,6 +319,11 @@ function memoryStore() {
     async update(id, changes) {
       const order = orders.find((item) => item.id === id);
       if (order) Object.assign(order, changes);
+    },
+    async archive(ids) {
+      const before = orders.length;
+      orders = orders.filter((item) => !ids.includes(item.id));
+      return before - orders.length;
     },
   };
 }

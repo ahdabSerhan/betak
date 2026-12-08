@@ -1497,3 +1497,10 @@ body:has(.find) .agent-dock { display: none; }
 .promo-hint { margin: 0; font-size: 14px; font-weight: 600; color: var(--sale); }
 .order-discount { display: block; font-size: 13px; color: var(--muted); }
 .sale-terms { font-size: 13px; color: var(--muted); }
+
+/* Deleting test orders: one column per step, and a red button for the delete itself. */
+.order-edit fieldset.clear-step { grid-template-columns: minmax(0, 1fr); justify-items: start; }
+.clear-step label { display: grid; gap: 4px; }
+.clear-step p { margin: 0; }
+.btn.danger { background: #a4161a; border-color: #a4161a; color: #fff; }
+.btn.danger:disabled { opacity: 0.55; cursor: not-allowed; }

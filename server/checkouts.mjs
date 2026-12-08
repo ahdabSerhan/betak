@@ -2,7 +2,7 @@
 // started and never sent. Sending the order marks the draft with its order number. Only what the store needs to
 // call back is kept (no street address or note). Kept in Firestore, or in memory with ORDERS_STORE=memory.
 
-import { firestore, fromFields, toFields } from "./orders.mjs";
+import { firestore, fromFields, moveDocuments, toFields } from "./orders.mjs";
 
 const LIST_LIMIT = 1000;
 
@@ -49,7 +49,8 @@ export function cleanCheckout(input, priceOf) {
 
 // Firestore store: each draft is a document in "checkouts" named by the browser's random id.
 function firestoreStore(cloud) {
-  const { call } = firestore(cloud);
+  const cloudStore = firestore(cloud);
+  const { call } = cloudStore;
   const path = (id) => `/checkouts/${encodeURIComponent(id)}`;
   const fieldsMask = (fields) => Object.keys(fields).map((key) => `updateMask.fieldPaths=${key}`).join("&");
 
@@ -81,6 +82,11 @@ function firestoreStore(cloud) {
       return rows.filter((row) => row.document).map(({ document }) => ({ ...fromFields(document.fields), id: document.name.split("/").pop() }));
     },
 
+    // Moves deleted checkouts out of the tracking page, to "deletedCheckouts".
+    async archive(ids) {
+      return moveDocuments(cloudStore, "checkouts", "deletedCheckouts", ids);
+    },
+
     async setHandled(id, handled) {
       await call(`${path(id)}?updateMask.fieldPaths=handled&currentDocument.exists=true`, { method: "PATCH", body: { fields: toFields({ handled }) } });
     },
@@ -106,6 +112,9 @@ function memoryStore() {
     async setHandled(id, handled) {
       const checkout = checkouts.get(id);
       if (checkout) checkout.handled = handled;
+    },
+    async archive(ids) {
+      return ids.filter((id) => checkouts.delete(id)).length;
     },
   };
 }

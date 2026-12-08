@@ -483,6 +483,8 @@ async function handleOrderView(response, number, key) {
 
 // The most old orders one import may bring in.
 const MAX_IMPORT = 500;
+// The most orders or checkouts one delete may move.
+const MAX_CLEAR = 1000;
 
 // The payment token is only for UPay's report and the view key only for the customer, so the orders page sees neither.
 const withoutToken = ({ viewKey, ...order }) => (order.payment ? { ...order, payment: { ...order.payment, token: undefined } } : order);
@@ -506,6 +508,15 @@ async function handleAdmin(request, response, pathname) {
       let added = 0;
       for (const order of incoming) if (await orders.addNumbered(order)) added++;
       return sendJson(response, 200, { added, existing: incoming.length - added });
+    }
+    // Deletes orders and checkouts the store chose (test orders, cancelled, never finished): they move out of
+    // the admin, kept aside as deletedOrders/deletedCheckouts in Firestore. Order numbers carry on, never reused.
+    if (pathname === "/api/admin/orders/delete" && request.method === "POST") {
+      const input = await readJson(request);
+      const ids = (list, pattern) => (Array.isArray(list) ? list : []).map(String).filter((id) => pattern.test(id)).slice(0, MAX_CLEAR);
+      const removed = await orders.archive(ids(input.orders, /^\d+$/));
+      const removedCheckouts = await checkouts.archive(ids(input.checkouts, /^[a-f0-9]{32}$/));
+      return sendJson(response, 200, { orders: removed, checkouts: removedCheckouts });
     }
     // The order sheet, as the emails show it.
     const sheet = pathname.match(/^\/api\/admin\/orders\/(\d+)\/sheet$/);
