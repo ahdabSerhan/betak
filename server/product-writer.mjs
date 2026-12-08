@@ -26,6 +26,7 @@ export function writerPrompt(catalog) {
     "- Never invent measurements, materials, fillings, warranty terms, prices or delivery times. If the notes give none, leave them out.",
     "- Specs are short facts taken from the notes, one per line (e.g. \"אורך: 300 ס\\\"מ\"). No facts in the notes means an empty specs list.",
     "- Never mention a price.",
+    "- Never write \"התאמה אישית\" or \"custom-made\"; write \"במידות שלכם\" / \"in your sizes\" instead.",
     "",
     "Style: two or three short, plain sentences per language, like the examples. No exclamation marks, no superlatives.",
     "Hebrew is the main language; the English says the same thing naturally, not word for word.",
