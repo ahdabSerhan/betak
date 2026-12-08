@@ -1,6 +1,7 @@
 // Checkouts: the cart form saves a short draft while the customer types, so the store can call back
 // customers who did not finish. Sending the order marks the draft with the order number.
 import { adminFetch, type AdminStatus, type OrderLine, type PayWith } from "./orders";
+import { countStep } from "./visits";
 
 // Only what the store needs to reach the customer and see the cart; the street address and note stay out.
 export interface CheckoutDraft {
@@ -44,6 +45,8 @@ export const reachable = (draft: CheckoutDraft) => draft.phone.replace(/\D/g, ""
 
 // Saves the draft; a failure is ignored because it only helps the store.
 export async function saveDraft(id: string, draft: CheckoutDraft): Promise<void> {
+  // A saved draft means the visitor began filling in their details.
+  countStep("details");
   try {
     await fetch(`/api/checkouts/${id}`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(draft), keepalive: true });
   } catch {

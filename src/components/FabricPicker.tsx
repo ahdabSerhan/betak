@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import type { Product } from "../data/catalog";
 import { cutoutOf } from "../data/cutouts";
 import { catalogsFor, findSwatch, previewOf, swatchImage, swatchLabel, zoomImage, type Swatch } from "../data/fabrics";
+import { countStep } from "../lib/visits";
 import { useShop } from "../state/ShopContext";
 import { Dialog } from "./Dialog";
 
@@ -175,7 +176,7 @@ function FabricDialog({ product, code, onPick, onClose }: FabricPickerProps & { 
         </div>
         {zoomed && <FabricZoom swatch={zoomed} label={swatchLabel(zoomed.code, lang)} onClose={() => setZoomed(null)} />}
 
-        <button className="btn fabric-confirm" onClick={() => onPick(selected.code)}>
+        <button className="btn fabric-confirm" onClick={() => (countStep("fabric"), onPick(selected.code))}>
           {t.fabricConfirm} ·{" "}<span dir="auto">{label}</span>
         </button>
       </div>

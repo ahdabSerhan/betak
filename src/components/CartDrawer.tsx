@@ -5,6 +5,7 @@ import { slotForProduct } from "../lib/designer";
 import { money, promoLastDay, whatsappLink } from "../lib/format";
 import { addressLine, paymentConfig, rememberWhatsApp, saveOrder, type Address, type NewOrder, type PayChoice, type PaymentConfig, type PayWith } from "../lib/orders";
 import { href, productHref } from "../lib/routes";
+import { countStep } from "../lib/visits";
 import { productById } from "../data/catalog";
 import { navigate } from "../hooks/useRoute";
 import type { OfferLine } from "../lib/offers";
@@ -227,7 +228,10 @@ export function CartDrawer() {
   const sendOrder = (event: FormEvent) => {
     event.preventDefault();
     // Every piece with a fabric choice needs its fabric before the order goes out.
-    if (cartLines.some(({ product }) => needsFabric(product))) return setMessage(t.fabricRequiredOrder);
+    if (cartLines.some(({ product }) => needsFabric(product))) {
+      countStep("order-blocked");
+      return setMessage(t.fabricRequiredOrder);
+    }
     setSending(true);
     return payWith === "card" ? payByCard() : orderByPhone();
   };

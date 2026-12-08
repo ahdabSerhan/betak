@@ -10,6 +10,7 @@ import { colourName } from "./colours";
 import { TEXT, type Lang } from "../i18n/text";
 import { agentPagesText, describePage, isAgentPage } from "./agentPages";
 import { buildRoom, roomTotal, slotForProduct, type Piece, type RoomKey } from "./designer";
+import { countStep } from "./visits";
 import { DEPTH_RANGE, sizeOf, WALL_RANGE, type RoomDimensions } from "./measure";
 
 export interface ChatMessage {
@@ -188,10 +189,14 @@ function rulesReply(request: string, { budget, dimensions, lang }: AgentContext)
 // Uses Claude inside the Claude preview, the store's server everywhere else, and rules if both fail.
 export async function askAgent(messages: ChatMessage[], context: AgentContext): Promise<AgentReply> {
   const system = instructions(context);
+  // The dashboard counts visits that asked the designer or the search a question.
+  countStep(context.search ? "search-ask" : "designer-ask");
   try {
     const ask = (await previewAsk()) ?? serverAsk;
     return parseReply(await ask(system, messages), context.search ? MAX_SEARCH_RESULTS : MAX_PIECES);
   } catch {
+    // The designer could not answer; counted so the store sees when it is down.
+    if (!context.search) countStep("designer-offline");
     return rulesReply(messages[messages.length - 1].content, context);
   }
 }

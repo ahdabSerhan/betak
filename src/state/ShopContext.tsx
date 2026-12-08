@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { productById, type Product } from "../data/catalog";
 import { navigate } from "../hooks/useRoute";
 import { trackAddToCart } from "../lib/analytics";
+import { countStep } from "../lib/visits";
 import { usePersistentState } from "../hooks/usePersistentState";
 import { describeDesign, designRows, isMattress, mattressSize, rulesFor, savedDesign, sizeExtra, sizeKey, sizeLabel, type Design, type SpecRow } from "../lib/custom";
 import type { Piece } from "../lib/designer";
@@ -193,6 +194,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       closeCart: () => setCartOpen(false),
       agentOpen,
       openAgent: (prompt) => {
+        countStep("designer");
         // With eSentriX connected, its widget is the store's agent.
         if (esentrixEnabled) return askEsentrix(prompt);
         if (prompt) setAgentPrompt(prompt);

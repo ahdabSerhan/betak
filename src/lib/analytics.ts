@@ -1,6 +1,8 @@
 // Google Analytics 4 and Google Tag Manager with the shop events: product views, add to cart, checkout started,
 // and each order with its number and value. They start only when the server has their IDs and the visitor has
 // accepted the cookie notice; until then events wait in a short queue.
+import { countStep, type Step } from "./visits";
+
 const CONSENT_KEY = "betak-cookies-accepted";
 const PENDING_ORDER_KEY = "betak.pending-order";
 const CURRENCY = "ILS";
@@ -102,7 +104,14 @@ function send(name: string, params: Params) {
   layer.push({ event: name, ecommerce: params });
 }
 
+// Shop events that are also steps on the store's own dashboard (no cookie, nothing about the visitor).
+const STEP_OF: Record<string, Step> = {
+  view_item: "product", add_to_cart: "cart", begin_checkout: "cart-open", purchase: "order",
+  click_whatsapp: "whatsapp", click_call: "call", generate_lead: "contact",
+};
+
 function track(name: string, params: Params) {
+  if (STEP_OF[name]) countStep(STEP_OF[name]);
   if (started) send(name, params);
   else if (queue.length < MAX_QUEUE) queue.push([name, params]);
 }

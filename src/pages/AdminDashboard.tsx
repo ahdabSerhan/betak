@@ -4,7 +4,7 @@ import { money } from "../lib/format";
 import type { Message } from "../lib/messages";
 import type { Order } from "../lib/orders";
 import { productFromRoute } from "../lib/routes";
-import type { VisitDay } from "../lib/visits";
+import { STEPS, type VisitDay } from "../lib/visits";
 import { useShop } from "../state/ShopContext";
 
 // A checkout a customer started, finished or not, as the dashboard needs it.
@@ -125,11 +125,12 @@ function BarChart({ title, bars, columns, peak, note, wide = false }: { title: s
 }
 
 // A ranked list with a bar behind each row's value, e.g. the best-selling products.
-function Ranking({ title, rows, empty }: { title: string; rows: { name: string; value: number; label: string }[]; empty: string }) {
+function Ranking({ title, rows, empty, note }: { title: string; rows: { name: string; value: number; label: string }[]; empty: string; note?: string }) {
   const peak = Math.max(...rows.map((row) => row.value), 1);
   return (
     <section className="dash-panel">
       <header className="dash-panel-head"><h2>{title}</h2></header>
+      {note && <p className="muted dash-note">{note}</p>}
       {rows.length === 0 ? <p className="muted">{empty}</p> : (
         <ol className="dash-rank">
           {rows.map((row) => (
@@ -153,11 +154,17 @@ function topOf<T>(items: T[], nameOf: (item: T) => string, valueOf: (item: T) =>
 }
 
 // Adds up the counters of one kind (pages, sources, devices) over the days.
-function totalsOf(days: VisitDay[], kind: "pages" | "sources" | "devices") {
+function totalsOf(days: VisitDay[], kind: "pages" | "sources" | "devices" | "steps" | "exits" | "landings" | "continued") {
   const totals = new Map<string, number>();
   for (const day of days) for (const [key, count] of Object.entries(day[kind])) totals.set(key, (totals.get(key) ?? 0) + count);
   return [...totals].sort((a, b) => b[1] - a[1]);
 }
+
+// The shop steps in the order a visitor goes through them; the rest are ways of talking to the store.
+const SHOP_STEPS = STEPS.slice(0, STEPS.indexOf("order") + 1);
+const TALK_STEPS = STEPS.slice(STEPS.indexOf("order") + 1);
+// A landing page needs a few visits before its share of visitors who left means anything.
+const MIN_LANDINGS = 3;
 
 // The business at a glance: who came, what came in, how it compares, what sells, and what is waiting for an answer.
 export function AdminDashboard({ orders, messages, started, visits }: DashboardProps) {
@@ -217,6 +224,15 @@ export function AdminDashboard({ orders, messages, started, visits }: DashboardP
       devices,
       pages: totalsOf(counted, "pages").slice(0, TOP_COUNT),
       sources: totalsOf(counted, "sources").slice(0, TOP_COUNT),
+      steps: new Map(totalsOf(counted, "steps")),
+      exits: totalsOf(counted, "exits").filter(([, count]) => count > 0).slice(0, TOP_COUNT),
+      landings: (() => {
+        const continued = new Map(totalsOf(counted, "continued"));
+        return totalsOf(counted, "landings")
+          .filter(([, count]) => count >= MIN_LANDINGS)
+          .map(([page, count]) => [page, count, 100 - percent(continued.get(page) ?? 0, count)] as const)
+          .slice(0, TOP_COUNT);
+      })(),
       products: topOf(now.flatMap((order) => order.lines), (line) => line.name, (line) => line.price * line.quantity),
       cities: topOf(now, (order) => order.address?.city.trim() ?? "", () => 1),
     };
@@ -231,6 +247,11 @@ export function AdminDashboard({ orders, messages, started, visits }: DashboardP
     { label: d.unreadMessages, count: messages.filter((message) => !message.read).length, href: "/admin/orders" },
     { label: d.unfinished, count: started.filter((item) => !item.done && !item.handled).length, href: "/admin/checkouts" },
   ];
+  // Each step with how many visits reached it and their share of all visits; empty until the first step is counted.
+  const stepRows = (steps: readonly string[]) => view.steps.size === 0 ? [] : steps.map((step) => {
+    const count = view.steps.get(step) ?? 0;
+    return { name: d.stepNames[step] ?? step, value: count, label: d.stepCount(count, percent(count, view.visits)) };
+  });
   const latest = [...orders].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, LATEST_COUNT);
   const dateTime = new Intl.DateTimeFormat(lang, { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
 
@@ -274,6 +295,11 @@ export function AdminDashboard({ orders, messages, started, visits }: DashboardP
         <Ranking title={d.topPages} empty={d.none} rows={view.pages.map(([page, value]) => ({ name: pageName(page), value, label: d.viewsCount(value) }))} />
         <Ranking title={d.sources} empty={d.none} rows={view.sources.map(([source, value]) => ({ name: d.sourceNames[source] ?? source, value, label: d.visitsCount(value) }))} />
         <Ranking title={d.devices} empty={d.none} rows={view.devices.map(([device, value]) => ({ name: d.deviceNames[device] ?? device, value, label: d.visitsCount(value) }))} />
+
+        <Ranking title={d.funnel} note={d.funnelNote} empty={d.none} rows={stepRows(SHOP_STEPS)} />
+        <Ranking title={d.talk} empty={d.none} rows={stepRows(TALK_STEPS)} />
+        <Ranking title={d.exits} empty={d.none} rows={view.exits.map(([page, value]) => ({ name: pageName(page), value, label: d.visitsCount(value) }))} />
+        <Ranking title={d.landings} empty={d.none} rows={view.landings.map(([page, count, left]) => ({ name: pageName(page), value: left, label: d.leftAfterOne(left, count) }))} />
 
         <section className="dash-panel dash-wide">
           <header className="dash-panel-head"><h2>{d.latest}</h2><a href="/admin/orders">{d.allOrders}</a></header>
