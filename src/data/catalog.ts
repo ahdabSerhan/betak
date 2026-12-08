@@ -100,7 +100,7 @@ const ROWS: Record<CategoryId, Row[]> = {
     [2045, "sbtable", "רובירט", "Robert", 2690, 0, "mz0102"], [2035, "sideboard", "לנהור", "Lenhor", 3690], [2043, "console", "לוקס", "Lux", 1790],
     [2052, "tables", "ולנטין", "Valentin", 3490], [2053, "tables", "אריאנה", "Ariana", 3290], [2054, "tables", "קיארא", "Kiara", 3288],
     [2056, "tables", "אליאנה", "Eliana", 2290], [2057, "tables", "מאליזיה", "Malaysia", 3290], [2055, "tables", "בראג", "Prague", 2390],
-    [2059, "tables", "אלמוס", "Almos", 1990], [2062, "tables", "פלורדה", "Florida", 1990], [2061, "tables", "לוקס", "Lux", 2340],
+    [2059, "tables", "אלמוס", "Almos", 1990], [2062, "tables", "פלורדה", "Florida", 1990], [2061, "tables", "לוקאסה", "Lukasa", 2800],
     [2060, "tables", "אליס", "Alice", 2340], [2058, "tables", "ליאל", "Liel", 1499], [2051, "tables", "לוגן", "Logan", 1990],
     [2050, "tables", "אליסון", "Alison", 1490],
   ],

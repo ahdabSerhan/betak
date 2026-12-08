@@ -3472,25 +3472,28 @@
   }
  },
  "2061": {
-  "source": "https://betak.co.il/catalog.asp?page=newshowprod.asp&prodid=2874450",
   "description": {
    "he": [
-    "סט של שני שולחנות סלון בעיצוב מודרני ויוקרתי ובגימור איכותי, עשויים עץ מנגו ופורצלן."
+    "סט של שני שולחנות צד עגולים עשויים אבן טרוורטין טבעית.",
+    "משטח עגול על בסיס של לוחות אבן מצטלבים, בשני גבהים שונים, למראה טבעי וחם שמשתלב ליד הספה או ליד המיטה.",
+    "כל שולחן הוא אבן טבעית, ולכן הגוון והדוגמה משתנים מעט משולחן לשולחן."
    ],
    "en": [
-    "A set of two coffee tables with a modern, luxurious design and a quality finish, made of mango wood and porcelain."
+    "A set of two round side tables made of natural travertine stone.",
+    "A round top on a base of crossed stone slabs, in two different heights, for a warm, natural look beside the sofa or the bed.",
+    "Each table is natural stone, so the shade and veining vary slightly from table to table."
    ]
   },
   "specs": {
    "he": [
-    "קוטר 80, גובה 44 ס\"מ",
-    "קוטר 60, גובה 39 ס\"מ",
-    "חומר: עץ מנגו ופורצלן"
+    "שולחן אחד: קוטר 50, גובה 43 ס\"מ",
+    "שולחן שני: קוטר 50, גובה 50 ס\"מ",
+    "חומר: אבן טרוורטין"
    ],
    "en": [
-    "Ø 80, height 44 cm",
-    "Ø 60, height 39 cm",
-    "Material: mango wood and porcelain"
+    "Table one: Ø 50, height 43 cm",
+    "Table two: Ø 50, height 50 cm",
+    "Material: travertine stone"
    ]
   }
  },
