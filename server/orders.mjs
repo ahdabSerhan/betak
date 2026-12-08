@@ -34,7 +34,8 @@ const ADDRESS_FIELDS = { city: 60, street: 80, house: 10, entrance: 10, floor: 1
 
 // The order as the store keeps it, or an error message when something required is missing.
 // priceOf gives the catalog price of a product, so prices never come from the browser.
-export function cleanOrder(input, priceOf) {
+// A ready-made cart from the store (offer) brings its own agreed prices instead, and no sale discount on top.
+export function cleanOrder(input, priceOf, offer = null) {
   const firstName = text(input?.firstName, 40);
   const lastName = text(input?.lastName, 40);
   const phone = text(input?.phone, 30);
@@ -44,7 +45,7 @@ export function cleanOrder(input, priceOf) {
   const address = Object.fromEntries(Object.entries(ADDRESS_FIELDS).map(([key, max]) => [key, text(input?.address?.[key], max)]));
   const elevator = ["yes", "no"].includes(input?.elevator) ? input.elevator : "";
   const payWith = input?.payWith === "card" ? "card" : "phone";
-  const lines = (Array.isArray(input?.lines) ? input.lines : []).slice(0, 50).map((line) => {
+  const lines = (offer ? offer.lines : Array.isArray(input?.lines) ? input.lines : []).slice(0, 50).map((line) => {
     const productId = Number.isInteger(line?.productId) ? line.productId : 0;
     return {
       productId,
@@ -53,7 +54,7 @@ export function cleanOrder(input, priceOf) {
       design: text(line?.design, 500),
       specs: specRows(line?.specs),
       quantity: Math.min(99, Math.max(1, Math.trunc(Number(line?.quantity) || 1))),
-      price: priceOf ? priceOf(productId, line?.size) : Math.max(0, Number(line?.price) || 0),
+      price: offer ? line.price : priceOf ? priceOf(productId, line?.size) : Math.max(0, Number(line?.price) || 0),
     };
   });
 
@@ -66,11 +67,11 @@ export function cleanOrder(input, priceOf) {
 
   // The total is worked out here from the catalog prices, less the year-end sale discount when the cart reaches it.
   const subtotal = lines.reduce((sum, line) => sum + line.price * line.quantity, 0);
-  const discount = promoDiscount(subtotal);
+  const discount = offer ? 0 : promoDiscount(subtotal);
   const total = subtotal - discount;
   const name = `${firstName} ${lastName}`;
   return {
-    order: { name, firstName, lastName, phone, phone2, email, address, elevator, payWith, note, lines, discount, total, lang: input?.lang === "en" ? "en" : "he", source: "site", read: false },
+    order: { name, firstName, lastName, phone, phone2, email, address, elevator, payWith, note, lines, discount, total, lang: input?.lang === "en" ? "en" : "he", source: "site", read: false, ...(offer && { offerId: offer.id }) },
   };
 }
 

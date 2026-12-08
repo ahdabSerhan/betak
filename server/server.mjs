@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { adminConfig, checkAdmin, passwordSignIn } from "./admin-auth.mjs";
 import { cleanEdit, cleanImport, cleanOrder, createOrderStore, linePrice, firestoreLocation } from "./orders.mjs";
 import { cleanMessage, createMessageStore } from "./messages.mjs";
+import { cleanOffer, createOfferStore, newOfferId, publicOffer, validOfferId } from "./offers.mjs";
 import { cleanCheckout, createCheckoutStore, validCheckoutId } from "./checkouts.mjs";
 import { cleanVisit, createVisitStore } from "./visits.mjs";
 import { alertsEnabled, messageAlert, sendAlert } from "./mail.mjs";
@@ -86,6 +87,10 @@ const messages = createMessageStore({ getToken: accessToken, getProject: project
 const checkouts = createCheckoutStore({ getToken: accessToken, getProject: projectId });
 const catalogStore = createCatalogStore({ getToken: accessToken, getProject: projectId });
 const visits = createVisitStore({ getToken: accessToken, getProject: projectId });
+const offers = createOfferStore({ getToken: accessToken, getProject: projectId });
+
+// The store's ready-made cart an order or draft comes from, or null for an ordinary cart (or an id that is not one).
+const offerOf = async (id) => (validOfferId(id) ? offers.get(id) : null);
 
 // A check that says when one visitor sent more than perHour forms in the last hour; more is a script filling the form.
 function hourlyLimit(perHour) {
@@ -364,7 +369,11 @@ async function handleNewOrder(request, response) {
     const input = await readJson(request);
     // The order is priced from the catalog as it is now, including prices the store just changed.
     await savedProducts();
-    const { order, error } = cleanOrder(input, priceOf);
+    // An order from the store's ready-made cart takes the cart's agreed lines and prices, not the browser's.
+    const offer = await offerOf(input?.offer);
+    // A removed cart's link no longer orders anything.
+    if (input?.offer && !offer) return sendJson(response, 410, { error: "offer" });
+    const { order, error } = cleanOrder(input, priceOf, offer);
     if (error) return sendJson(response, 400, { error });
     if (order.payWith === "card" && !cashier.paymentsEnabled()) return sendJson(response, 409, { error: "payments-off" });
     if (order.payWith === "card") order.payment = cashier.newPayment();
@@ -383,6 +392,18 @@ async function handleNewOrder(request, response) {
     // The cart still sends the order on WhatsApp when this fails.
     console.error(error);
     sendJson(response, 502, { error: "Orders are unavailable right now." });
+  }
+}
+
+// The customer opens a ready-made cart from the store's link.
+async function handleOffer(response, id) {
+  try {
+    const offer = await offers.get(id);
+    if (!offer) return sendJson(response, 404, { error: "Not found" });
+    sendJson(response, 200, publicOffer(offer));
+  } catch (error) {
+    console.error(error);
+    sendJson(response, 502, { error: "Unavailable right now." });
   }
 }
 
@@ -411,7 +432,9 @@ async function handleNewMessage(request, response) {
 async function handleCheckoutDraft(request, response, id) {
   try {
     if (tooManyDrafts(request)) return sendJson(response, 429, { error: "Too many drafts" });
-    const checkout = cleanCheckout(await readJson(request), priceOf);
+    const input = await readJson(request);
+    const offer = await offerOf(input?.offer);
+    const checkout = cleanCheckout(offer ? { ...input, lines: offer.lines } : input, offer ? null : priceOf);
     // Without a phone or email there is nobody to call back, so nothing is kept.
     if (checkout) await checkouts.save(id, checkout);
     sendJson(response, 200, { ok: true });
@@ -537,6 +560,15 @@ async function handleAdmin(request, response, pathname) {
       }
       return sendJson(response, 200, { ok: true });
     }
+    // Ready-made carts: the list, a new one (its link id comes back), and removing one (its link stops working).
+    if (pathname === "/api/admin/offers" && request.method === "GET") return sendJson(response, 200, { offers: await offers.list() });
+    if (pathname === "/api/admin/offers" && request.method === "POST") {
+      const offer = cleanOffer(await readJson(request));
+      if (!offer) return sendJson(response, 400, { error: "lines" });
+      return sendJson(response, 201, { offer: await offers.add(newOfferId(), offer) });
+    }
+    const offerMatch = pathname.match(/^\/api\/admin\/offers\/([a-f0-9]{32})$/);
+    if (offerMatch && request.method === "DELETE") return sendJson(response, 200, { removed: await offers.archive(offerMatch[1]) });
     // The catalog page: every product as it is now, and what the store may choose from.
     if (pathname === "/api/admin/products" && request.method === "GET") {
       const products = await liveCatalog(true);
@@ -716,6 +748,9 @@ createServer((request, response) => {
   if (pathname === "/api/messages") return request.method === "POST" ? handleNewMessage(request, response) : sendJson(response, 405, { error: "Use POST" });
   const draft = pathname.match(/^\/api\/checkouts\/([a-f0-9]{32})$/);
   if (draft) return request.method === "PUT" ? handleCheckoutDraft(request, response, draft[1]) : sendJson(response, 405, { error: "Use PUT" });
+  // A ready-made cart the store sent as a link; its random id is the only way to read it.
+  const offerPath = pathname.match(/^\/api\/offers\/([a-f0-9]{32})$/);
+  if (offerPath) return request.method === "GET" ? handleOffer(response, offerPath[1]) : sendJson(response, 405, { error: "Use GET" });
   if (pathname.startsWith("/api/admin/")) return handleAdmin(request, response, pathname);
   // The Google Analytics measurement ID and Tag Manager container (public by nature): GA_MEASUREMENT_ID, GTM_CONTAINER_ID.
   if (pathname === "/api/site-config") {
@@ -744,7 +779,7 @@ function servePage(request, response, url) {
   // One address per page: /sofas/ and /sofas are the same page, so the slash is dropped.
   if (pathname.length > 1 && pathname.endsWith("/")) return redirect(response, pathname.slice(0, -1) + url.search);
   // The admin pages and the after-payment page are the site's own app, never indexed and never cached.
-  if (pathname === "/admin" || pathname === "/admin/orders" || pathname === "/admin/checkouts" || pathname === "/admin/products" || pathname === "/paid") {
+  if (pathname === "/admin" || pathname === "/admin/orders" || pathname === "/admin/checkouts" || pathname === "/admin/products" || pathname === "/admin/offers" || pathname === "/paid") {
     response.writeHead(200, { "content-type": CONTENT_TYPES[".html"], "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" });
     return createReadStream(join(SITE_ROOT, "index.html")).pipe(response);
   }
