@@ -16,6 +16,7 @@ import { cleanVisit, createVisitStore } from "./visits.mjs";
 import { alertsEnabled, messageAlert, sendAlert } from "./mail.mjs";
 import { orderMails, orderSheet } from "./order-sheet.mjs";
 import { cleanPhoto, cleanProduct, createCatalogStore, MAX_PHOTO_BYTES, nextProductId } from "./catalog.mjs";
+import * as dataApi from "./data-api.mjs";
 import * as invoice4u from "./invoice4u.mjs";
 import { cleanDraft, cleanNotes, MAX_DRAFT_PHOTOS, writerPrompt } from "./product-writer.mjs";
 import { shoppingFeed } from "./shopping-feed.mjs";
@@ -515,6 +516,20 @@ const MAX_CLEAR = 1000;
 // The payment token is only for UPay's report and the view key only for the customer, so the orders page sees neither.
 const withoutToken = ({ viewKey, ...order }) => (order.payment ? { ...order, payment: { ...order.payment, token: undefined } } : order);
 
+// The site's visits and orders for the store's back office, read-only.
+async function handleData(request, response, url) {
+  if (request.method !== "GET" || !dataApi.allowed(request)) return sendJson(response, 401, { error: "A data key is needed." });
+  try {
+    const days = url.searchParams.get("days");
+    if (url.pathname === "/api/data/visits") return sendJson(response, 200, dataApi.visitsReport(await visits.list(), await liveCatalog(), siteUrl(request), days));
+    if (url.pathname === "/api/data/orders") return sendJson(response, 200, dataApi.ordersReport(await orders.list(), days));
+    sendJson(response, 404, { error: "Not found" });
+  } catch (error) {
+    console.error(error);
+    sendJson(response, 502, { error: "The data is unavailable right now." });
+  }
+}
+
 // The store's own admin page: list the orders, unfinished checkouts and contact messages, and mark them.
 async function handleAdmin(request, response, pathname) {
   if (pathname === "/api/admin/config") return sendJson(response, 200, adminConfig());
@@ -759,6 +774,8 @@ createServer((request, response) => {
   if (pathname === "/api/site-config") {
     return sendJson(response, 200, { analyticsId: process.env.GA_MEASUREMENT_ID ?? "", gtmId: process.env.GTM_CONTAINER_ID ?? "" });
   }
+  // The back office reads the site's numbers here; only a caller with the data key gets an answer.
+  if (pathname.startsWith("/api/data/")) return handleData(request, response, url);
   if (pathname === "/api/payments/config") return sendJson(response, 200, cashier.paymentConfig());
   if (pathname === "/api/invoice4u/callback") return handleInvoice4uCallback(request, response, url);
   if (pathname === "/api/upay/ipn") return handlePaymentReport(request, response, url);
