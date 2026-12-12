@@ -638,6 +638,10 @@ async function handleAdmin(request, response, pathname) {
       return sendJson(response, 200, { ok: true });
     }
     if (pathname === "/api/admin/visits" && request.method === "GET") return sendJson(response, 200, { days: await visits.list() });
+    if (pathname === "/api/admin/conversations" && request.method === "GET") {
+      const days = new URL(request.url, "http://local").searchParams.get("days");
+      return sendJson(response, 200, dataApi.conversationsReport(await conversations.list(dataApi.dayCount(days)), await liveCatalog()));
+    }
     if (pathname === "/api/admin/checkouts" && request.method === "GET") return sendJson(response, 200, { checkouts: await checkouts.list() });
     const checkoutMatch = pathname.match(/^\/api\/admin\/checkouts\/([a-f0-9]{32})$/);
     if (checkoutMatch && request.method === "PATCH") {
