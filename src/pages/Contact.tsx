@@ -93,7 +93,6 @@ export function Contact() {
         <ul className="contact-list">
           <li>{t.phone}: <a href={phoneLink}>{STORE.phone}</a></li>
           <li>{t.email}: <a href={`mailto:${STORE.email}`}>{STORE.email}</a></li>
-          <li>{t.pobox}</li>
         </ul>
         <div className="chips">
           <a className="btn wa" href={whatsappLink()} target="_blank" rel="noopener">{t.whatsapp}</a>
