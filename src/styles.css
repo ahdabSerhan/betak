@@ -1176,6 +1176,19 @@ body:has(.find) .agent-dock { display: none; }
 .dash-ranges { display: inline-flex; justify-self: start; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 999px; background: var(--line); }
 .dash-ranges button { padding: 7px 16px; border: 0; border-radius: 999px; background: none; font: inherit; font-weight: 600; color: var(--ink); cursor: pointer; }
 .dash-ranges button[aria-pressed="true"] { background: var(--ink); color: var(--cream); }
+
+/* Assistant conversations (/admin/conversations): one row per talk, its messages below. */
+.talk-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.talk { border: 1px solid var(--line); border-radius: 14px; background: var(--paper); }
+.talk-head { display: grid; gap: 4px; width: 100%; padding: 12px 16px; border: 0; background: none; font: inherit; color: var(--ink); text-align: start; cursor: pointer; }
+.talk-first { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.talk-meta { font-size: .85rem; }
+.talk-turns { list-style: none; margin: 0; padding: 0 16px 16px; display: grid; gap: 8px; }
+.talk-turn { max-inline-size: 85%; padding: 10px 14px; border-radius: 14px; }
+.talk-turn p { margin: 0; white-space: pre-wrap; }
+.talk-turn.user { justify-self: start; background: var(--line); }
+.talk-turn.assistant { justify-self: end; border: 1px solid var(--line); }
+.talk-products { margin-block-start: 6px !important; font-size: .85rem; }
 .dash-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; margin: 0; }
 .dash-tile, .dash-panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
 .dash-tile { display: grid; gap: 2px; padding: 18px 20px; }

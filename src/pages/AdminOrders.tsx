@@ -5,6 +5,7 @@ import { productById } from "../data/catalog";
 import { STORE } from "../data/store";
 import { money } from "../lib/format";
 import { AdminDashboard } from "./AdminDashboard";
+import { AdminConversations } from "./AdminConversations";
 import { listCheckouts, markHandled, type Checkout } from "../lib/checkouts";
 import { AdminClearTests, ConfirmDelete, type DeleteRequest } from "./AdminClearTests";
 import { listMessages, markMessageRead, type Message } from "../lib/messages";
@@ -395,7 +396,7 @@ function TrackingPanel({ status, items, onHandled, onDelete, onRefresh }: { stat
 
 // The store's private pages: /admin/orders (orders and messages) and /admin/checkouts (order tracking).
 // Only the Google accounts in ADMIN_EMAILS see anything; the sign-in is shared by both pages.
-type AdminPage = "dashboard" | "orders" | "checkouts" | "products" | "offers";
+type AdminPage = "dashboard" | "orders" | "checkouts" | "products" | "offers" | "conversations";
 
 // Sign-in with the store's username and password, for when Google sign-in is not used.
 function PasswordForm({ onSignIn }: { onSignIn: (token: string) => void }) {
@@ -586,12 +587,13 @@ export function AdminOrders({ page = "orders" }: { page?: AdminPage }) {
   return (
     <section className="wrap admin-orders">
       <header className="admin-head">
-        <h1>{page === "products" ? a.products.title : page === "offers" ? a.offers.title : page === "checkouts" ? a.trackTitle : page === "dashboard" ? a.dashTitle : a.title}</h1>
+        <h1>{page === "conversations" ? a.conversations.title : page === "products" ? a.products.title : page === "offers" ? a.offers.title : page === "checkouts" ? a.trackTitle : page === "dashboard" ? a.dashTitle : a.title}</h1>
         {token && (
           <div className="admin-head-actions">
             <a className="btn ghost small" href="/admin" aria-current={page === "dashboard" ? "page" : undefined}>{a.dashTitle}</a>
             <a className="btn ghost small" href="/admin/orders" aria-current={page === "orders" ? "page" : undefined}>{a.title}</a>
             <a className="btn ghost small" href="/admin/checkouts" aria-current={page === "checkouts" ? "page" : undefined}>{a.trackTitle}</a>
+            <a className="btn ghost small" href="/admin/conversations" aria-current={page === "conversations" ? "page" : undefined}>{a.conversations.title}</a>
             <a className="btn ghost small" href="/admin/products" aria-current={page === "products" ? "page" : undefined}>{a.products.title}</a>
             <a className="btn ghost small" href="/admin/offers" aria-current={page === "offers" ? "page" : undefined}>{a.offers.title}</a>
             <button className="btn ghost small" onClick={signOut}>{a.signOut}</button>
@@ -613,6 +615,8 @@ export function AdminOrders({ page = "orders" }: { page?: AdminPage }) {
       {token && page === "products" && <AdminProducts token={token} />}
 
       {token && page === "offers" && <AdminOffers token={token} />}
+
+      {token && page === "conversations" && <AdminConversations token={token} />}
 
       {token && page === "checkouts" && <TrackingPanel status={trackedStatus} items={tracked} onHandled={onHandled} onDelete={(item) => (item.order ? onDeleteOrder(item.order) : item.draft && setDeleting({ title: item.name || item.phone || item.email, orders: [], checkouts: [item.draft.id] }))} onRefresh={() => { load(); loadCheckouts(); }} />}
 
