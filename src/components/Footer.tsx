@@ -41,7 +41,6 @@ export function Footer() {
               <li><a href={phoneLink} dir="ltr">{STORE.phone}</a></li>
               <li><a href={whatsappLink()} target="_blank" rel="noopener">{t.whatsapp}</a></li>
               <li><a href={`mailto:${STORE.email}`}>{STORE.email}</a></li>
-              <li>{t.pobox}</li>
               <li className="foot-social">
                 {/* Instagram and Facebook as clear buttons with their icons. */}
                 <a href={STORE.instagram} target="_blank" rel="noopener">
