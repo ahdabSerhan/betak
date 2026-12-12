@@ -12,10 +12,11 @@ import { cleanEdit, cleanImport, cleanOrder, createOrderStore, linePrice, firest
 import { cleanMessage, createMessageStore } from "./messages.mjs";
 import { cleanOffer, createOfferStore, newOfferId, publicOffer, validOfferId } from "./offers.mjs";
 import { cleanCheckout, createCheckoutStore, validCheckoutId } from "./checkouts.mjs";
-import { cleanVisit, createVisitStore } from "./visits.mjs";
+import { cleanVisit, createVisitStore, ROBOT } from "./visits.mjs";
 import { alertsEnabled, messageAlert, sendAlert } from "./mail.mjs";
 import { orderMails, orderSheet } from "./order-sheet.mjs";
 import { cleanPhoto, cleanProduct, createCatalogStore, MAX_PHOTO_BYTES, nextProductId } from "./catalog.mjs";
+import { conversationOf, createConversationStore } from "./conversations.mjs";
 import * as dataApi from "./data-api.mjs";
 import * as invoice4u from "./invoice4u.mjs";
 import { cleanDraft, cleanNotes, MAX_DRAFT_PHOTOS, writerPrompt } from "./product-writer.mjs";
@@ -89,6 +90,7 @@ const checkouts = createCheckoutStore({ getToken: accessToken, getProject: proje
 const catalogStore = createCatalogStore({ getToken: accessToken, getProject: projectId });
 const visits = createVisitStore({ getToken: accessToken, getProject: projectId });
 const offers = createOfferStore({ getToken: accessToken, getProject: projectId });
+const conversations = createConversationStore({ getToken: accessToken, getProject: projectId });
 
 // The store's ready-made cart an order or draft comes from, or null for an ordinary cart (or an id that is not one).
 const offerOf = async (id) => (validOfferId(id) ? offers.get(id) : null);
@@ -522,6 +524,7 @@ async function handleData(request, response, url) {
   try {
     const days = url.searchParams.get("days");
     if (url.pathname === "/api/data/visits") return sendJson(response, 200, dataApi.visitsReport(await visits.list(), await liveCatalog(), siteUrl(request), days));
+    if (url.pathname === "/api/data/conversations") return sendJson(response, 200, dataApi.conversationsReport(await conversations.list(dataApi.dayCount(days)), await liveCatalog()));
     if (url.pathname === "/api/data/orders") return sendJson(response, 200, dataApi.ordersReport(await orders.list(), days));
     sendJson(response, 404, { error: "Not found" });
   } catch (error) {
@@ -674,7 +677,12 @@ async function askGemini({ system, messages, images = [] }) {
 
 async function handleDesigner(request, response) {
   try {
-    sendJson(response, 200, { text: await askGemini(await readJson(request)) });
+    const input = await readJson(request);
+    const text = await askGemini(input);
+    sendJson(response, 200, { text });
+    // The exchange is kept for the store to read; a robot's or a failed save is skipped quietly.
+    const conversation = ROBOT.test(request.headers["user-agent"] ?? "") ? null : conversationOf(input, text);
+    if (conversation) conversations.put(conversation).catch((error) => console.error("Conversation not saved:", error.message));
   } catch (error) {
     // The site falls back to its rule-based designer when this fails.
     console.error(error);

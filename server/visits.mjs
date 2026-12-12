@@ -14,7 +14,7 @@ export const STEPS = [
 // The most days the dashboard reads back, a little over a year.
 const LIST_DAYS = 400;
 // Search engines, link previews and test browsers are not visitors.
-const ROBOT = /bot|crawl|spider|slurp|headless|lighthouse|pagespeed|preview|facebookexternalhit|whatsapp|python|curl|wget/i;
+export const ROBOT = /bot|crawl|spider|slurp|headless|lighthouse|pagespeed|preview|facebookexternalhit|whatsapp|python|curl|wget/i;
 
 // Today in Israel, as 2026-12-02, so a day starts at midnight for the store.
 export const israelDay = (date = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" }).format(date);
