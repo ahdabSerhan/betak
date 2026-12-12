@@ -130,11 +130,11 @@ async function previewAsk(): Promise<Ask | null> {
 }
 
 // On the real site the chat goes through the store's own server, which calls Gemini on Vertex AI.
-const serverAsk: Ask = async (system, messages) => {
+const serverAsk = async (system: string, messages: ChatMessage[], conversation: Conversation) => {
   const response = await fetch(AGENT_ENDPOINT, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ system, messages }),
+    body: JSON.stringify({ system, messages, conversation }),
   });
   if (!response.ok) throw new Error(`Designer server answered ${response.status}`);
   return ((await response.json()) as { text: string }).text;
@@ -187,14 +187,34 @@ function rulesReply(request: string, { budget, dimensions, lang }: AgentContext)
   return { message: TEXT[lang].agentRules(roomTotal(pieces)), pieces, budget: newBudget, dimensions: statedRoom, page: null, source: "rules" };
 }
 
+// What the server is told about the conversation, so the store can read it later: a random id per chat in this
+// browser tab (the designer and the search each have their own), the page and the language. Nothing about the visitor.
+interface Conversation { id: string; kind: "designer" | "search"; page: string; product?: number; lang: Lang }
+
+function conversationId(kind: Conversation["kind"]): string {
+  const key = `betak.chat.${kind}`;
+  try {
+    const saved = sessionStorage.getItem(key);
+    if (saved) return saved;
+    const id = [...crypto.getRandomValues(new Uint8Array(16))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+    sessionStorage.setItem(key, id);
+    return id;
+  } catch {
+    return "";
+  }
+}
+
 // Uses Claude inside the Claude preview, the store's server everywhere else, and rules if both fail.
 export async function askAgent(messages: ChatMessage[], context: AgentContext): Promise<AgentReply> {
   const system = instructions(context);
   // The dashboard counts visits that asked the designer or the search a question.
   countStep(context.search ? "search-ask" : "designer-ask");
   try {
-    const ask = (await previewAsk()) ?? serverAsk;
-    return parseReply(await ask(system, messages), context.search ? MAX_SEARCH_RESULTS : MAX_PIECES);
+    const kind = context.search ? "search" : "designer";
+    const conversation: Conversation = { id: conversationId(kind), kind, page: context.route, product: context.viewing ? Number(context.viewing.id) : undefined, lang: context.lang };
+    const preview = await previewAsk();
+    const reply = preview ? await preview(system, messages) : await serverAsk(system, messages, conversation);
+    return parseReply(reply, context.search ? MAX_SEARCH_RESULTS : MAX_PIECES);
   } catch {
     // The designer could not answer; counted so the store sees when it is down.
     if (!context.search) countStep("designer-offline");
