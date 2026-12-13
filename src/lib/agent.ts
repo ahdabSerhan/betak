@@ -5,6 +5,7 @@ import { cutoutOf } from "../data/cutouts";
 import { detailsOf, POLICIES } from "../data/details";
 import fabrics from "../data/fabrics.json";
 import { catalogsFor } from "../data/fabrics";
+import { fabricInfo } from "../data/fabricInfo";
 import { isMattress, rulesFor } from "./custom";
 import { colourName } from "./colours";
 import { TEXT, type Lang } from "../i18n/text";
@@ -67,6 +68,11 @@ const CATALOG = PRODUCTS.filter((product) => product.category === "rugs" || cuto
 const FULL_CATALOG = PRODUCTS.map(catalogLine).join("\n");
 // Every fabric colour the store offers, by its code on the fabric chart, with a name and the colour measured from the chart's photo.
 const FABRICS = fabrics.catalogs.map((catalog) => `${catalog.id}: ${catalog.swatches.map((swatch) => `${swatch.code} ${colourName(swatch.color)} ${swatch.color}`).join(", ")}`).join("\n");
+// What each catalog's fabric is like (type, feel, care, who it suits), in English.
+const FABRIC_KINDS = fabrics.catalogs.map((catalog) => {
+  const info = fabricInfo(catalog.id, "en");
+  return info ? `${catalog.id} (${catalog.name.he}): ${info.type}. ${info.feel} ${info.care} ${info.suits}` : "";
+}).filter(Boolean).join("\n");
 
 // What the store says about one product, for the AI.
 function productFacts(product: Product): string[] {
@@ -86,6 +92,8 @@ function instructions({ pieces, budget, dimensions, lang, viewing, route, search
     search ? FULL_CATALOG : CATALOG,
     "Fabric catalogs, one per line as catalog id: code name measured-colour, ...:",
     FABRICS,
+    "What each fabric catalog is like (use it to answer questions about fabrics, cleaning, pets and children; there are more fabrics beyond these catalogs, which a representative sends on WhatsApp):",
+    FABRIC_KINDS,
     search ? `The visitor typed this into the site's search box. Find the products that best match it (up to ${MAX_SEARCH_RESULTS}), best match first, and say in one sentence why they fit.` : "",
     `Products in the visitor's room so far (product id, name x quantity): ${current}. Budget for a room: ${budget} ILS.`,
     `The room is ${dimensions.wall} m along its main wall and ${dimensions.depth} m deep, unless the visitor gives other measurements.`,

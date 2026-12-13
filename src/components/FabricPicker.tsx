@@ -3,6 +3,8 @@ import { createPortal } from "react-dom";
 import type { Product } from "../data/catalog";
 import { cutoutOf } from "../data/cutouts";
 import { catalogsFor, findSwatch, previewOf, swatchImage, swatchLabel, zoomImage, type Swatch } from "../data/fabrics";
+import { fabricInfo } from "../data/fabricInfo";
+import { whatsappLink } from "../lib/format";
 import { countStep } from "../lib/visits";
 import { useShop } from "../state/ShopContext";
 import { Dialog } from "./Dialog";
@@ -131,6 +133,8 @@ function FabricDialog({ product, code, onPick, onClose }: FabricPickerProps & { 
   const preview = previewOf(product);
   const cutout = preview?.photo ?? cutoutOf(product);
   const label = swatchLabel(selected.code, lang);
+  // What the open catalog's fabric is like.
+  const info = fabricInfo(catalogId, lang);
   const colors = catalogs.reduce((sum, item) => sum + item.swatches.length, 0);
 
   return (
@@ -149,6 +153,11 @@ function FabricDialog({ product, code, onPick, onClose }: FabricPickerProps & { 
           </figcaption>
         </figure>
         <small className="muted">{cutout ? t.fabricSimulationNote : t.fabricNoPreview}</small>
+        {/* The store has more fabrics than these catalogs, sent on request. */}
+        <small className="muted">
+          {t.fabricMore}{" "}
+          <a href={whatsappLink(t.fabricMoreMessage(nameOf(product)))} target="_blank" rel="noopener">{t.fabricMoreLink}</a>
+        </small>
 
         <div className="chips" role="group" aria-label={t.fabricLabel}>
           {catalogs.map((item) => (
@@ -157,6 +166,15 @@ function FabricDialog({ product, code, onPick, onClose }: FabricPickerProps & { 
             </button>
           ))}
         </div>
+
+        {info && (
+          <section className="fabric-about" aria-label={`${catalog.name[lang]} · ${info.type}`}>
+            <b>{catalog.name[lang]} · {info.type}</b>
+            <p>{info.feel}</p>
+            <p><b>{t.fabricCare}</b> {info.care}</p>
+            <p><b>{t.fabricSuits}</b> {info.suits}</p>
+          </section>
+        )}
 
         <div className="fabric-grid" role="group" aria-label={catalog.name[lang]}>
           {catalog.swatches.map((swatch) => (
