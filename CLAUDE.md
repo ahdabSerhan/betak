@@ -30,7 +30,7 @@ Vite + React 19 + TypeScript, plain CSS, three.js. Hebrew (RTL) and English.
 - Data for the back office: `server/data-api.mjs` serves `/api/data/visits?days=N` and `/api/data/orders?days=N` (read-only, no customer details) to a caller with `DATA_API_KEY` (a secret, sent as `Authorization: Bearer`). commerceOS reads them for Analytics → Website and its product advice; off when the key is not set.
 - Card payments (Invoice4U): `server/invoice4u.mjs` asks Invoice4U for a hosted payment page (`INVOICE4U_API_KEY`, a secret; `INVOICE4U_QA=1` for their test system; `INVOICE4U_WALLETS=bit,applepay,googlepay`; `INVOICE4U_INVOICE=1`), shown in `src/components/PaymentDialog.tsx`; Invoice4U reports back to `/api/invoice4u/callback`. Used when the key is set; otherwise UPay below.
 - Card payments: `server/upay.mjs` sends card orders to UPay's hosted payment page (`UPAY_EMAIL`, `UPAY_LIVE`); UPay reports back to `/api/upay/ipn`, the customer returns to `/paid`.
-- AI agent: `src/lib/agent.ts` calls `/api/designer`, which calls Gemini on Vertex AI (`GEMINI_MODEL`, default gemini-3.8-flash).
+- AI agent: `src/lib/agent.ts` calls `/api/designer`, which calls Gemini on Vertex AI (`GEMINI_MODEL`, default gemini-3.8-flash). With `ESENTRIX_STORE` set, the server asks the eSentriX agent first (`server/esentrix.mjs`) and Gemini only if it fails; the UI stays Betak's.
 - Room designer (`src/pages/Designer.tsx`, scene) and 3D showroom (`src/showroom`). AI-made 3D models in `public/models`.
 
 ## Rules

@@ -7,7 +7,7 @@ import { money } from "../lib/format";
 import { href, productHref } from "../lib/routes";
 import { canListen, listen } from "../lib/voice";
 import { useShop, type AgentTurn } from "../state/ShopContext";
-import { pageLabel } from "./AgentWidget";
+import { pageLabel, turnOf, useAgentActions } from "./AgentWidget";
 
 // The room the AI assumes when the visitor gives no measurements or budget.
 const DEFAULT_CONTEXT = { budget: 9000, dimensions: { wall: 4.5, depth: 3.8 } };
@@ -78,6 +78,7 @@ export function EsentrixSearch() {
 // The questions and answers are the assistant's own conversation, so the floating chat shows them too.
 export function HeaderSearch({ route }: { route: string }) {
   const { t, lang, nameOf, agentTurns: turns, setAgentTurns: setTurns, closeAgent } = useShop();
+  const { act, cart } = useAgentActions();
   const [query, setQuery] = useState("");
   const [followUp, setFollowUp] = useState("");
   const [open, setOpen] = useState(false);
@@ -108,8 +109,9 @@ export function HeaderSearch({ route }: { route: string }) {
     setThinking(true);
     show();
     const messages: ChatMessage[] = history.map(({ role, content }) => ({ role, content }));
-    const reply = await askAgent(messages, { pieces: [], ...DEFAULT_CONTEXT, lang, route, search: true });
-    setTurns([...history, { role: "assistant", content: reply.message, pieces: reply.pieces ?? undefined, page: reply.page && reply.page !== route ? reply.page : undefined }]);
+    const reply = await askAgent(messages, { pieces: [], ...DEFAULT_CONTEXT, lang, route, search: true, cart });
+    setTurns([...history, turnOf(reply, route)]);
+    act(reply);
     setOffline(reply.source === "rules");
     setThinking(false);
   };

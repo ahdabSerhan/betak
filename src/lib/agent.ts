@@ -27,6 +27,12 @@ export interface AgentReply {
   dimensions: RoomDimensions | null;
   // A page of the site that answers the question better, e.g. "shipping" or "beds".
   page: string | null;
+  // Products the visitor asked the agent to put in the cart (eSentriX only); null when none.
+  addToCart: Piece[] | null;
+  // True when the visitor asked the agent to check out.
+  checkout: boolean;
+  // Short follow-ups the visitor can tap.
+  suggestions: string[];
   source: "ai" | "rules";
 }
 
@@ -42,6 +48,8 @@ interface AgentContext {
   route: string;
   // Search: answer from the whole catalog and suggest more products.
   search?: boolean;
+  // What is in the visitor's cart, so the agent can suggest what goes with it.
+  cart?: { product: Product; quantity: number }[];
 }
 
 type Ask = (system: string, messages: ChatMessage[]) => Promise<string>;
@@ -50,6 +58,8 @@ const AGENT_ENDPOINT = "/api/designer";
 const MAX_PIECES = 6;
 const MAX_QUANTITY = 8;
 const MAX_SEARCH_RESULTS = 12;
+const MAX_SUGGESTIONS = 4;
+const ESENTRIX_SESSION = "betak.esentrix";
 
 // The size lines of a product's specs (length, width, depth, height, diameter, other sizes), in cm.
 const SIZE_SPEC = /^(length|width|depth|height|diameter|seat height|size|more sizes|mattress)/i;
@@ -129,15 +139,44 @@ async function previewAsk(): Promise<Ask | null> {
   return async (system, [first, ...rest]) => (await sample([{ ...first, content: `${system}\n\nCustomer: ${first.content}` }, ...rest], { cache: false })).text;
 }
 
-// On the real site the chat goes through the store's own server, which calls Gemini on Vertex AI.
-const serverAsk = async (system: string, messages: ChatMessage[], conversation: Conversation) => {
+// The eSentriX conversation this tab has open; the designer and the search share it.
+function savedSession(): unknown {
+  try {
+    return JSON.parse(sessionStorage.getItem(ESENTRIX_SESSION) ?? "null");
+  } catch {
+    return null;
+  }
+}
+
+function saveSession(session: unknown) {
+  try {
+    if (session) sessionStorage.setItem(ESENTRIX_SESSION, JSON.stringify(session));
+  } catch {
+    // Without storage each answer starts a new eSentriX conversation, which still works.
+  }
+}
+
+// What the store's server passes to the eSentriX agent when it is switched on: the cart, the product in view and the session.
+function esentrixContext({ lang, viewing, cart = [] }: AgentContext) {
+  return {
+    lang,
+    viewing: viewing ? viewing.name[lang] : "",
+    cart: cart.map(({ product, quantity }) => ({ id: product.id, name: product.name[lang], quantity, price: product.price })),
+    session: savedSession(),
+  };
+}
+
+// On the real site the chat goes through the store's own server, which calls the eSentriX agent or Gemini on Vertex AI.
+const serverAsk = async (system: string, messages: ChatMessage[], conversation: Conversation, context: AgentContext) => {
   const response = await fetch(AGENT_ENDPOINT, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ system, messages, conversation }),
+    body: JSON.stringify({ system, messages, conversation, esentrix: esentrixContext(context) }),
   });
   if (!response.ok) throw new Error(`Designer server answered ${response.status}`);
-  return ((await response.json()) as { text: string }).text;
+  const answer = (await response.json()) as { text: string; esentrix?: unknown };
+  saveSession(answer.esentrix);
+  return answer.text;
 };
 
 const clamp = (value: number, range: { min: number; max: number }) => Math.min(Math.max(value, range.min), range.max);
@@ -148,16 +187,23 @@ function toDimensions(wall?: number | null, depth?: number | null): RoomDimensio
   return { wall: clamp(wall, WALL_RANGE), depth: clamp(depth, DEPTH_RANGE) };
 }
 
-function parseReply(text: string, limit = MAX_PIECES): AgentReply {
-  const json = text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1);
-  const answer = JSON.parse(json) as { message?: string; pieces?: { id: number; quantity?: number }[] | null; budget?: number | null; wall?: number | null; depth?: number | null; page?: unknown };
-  if (!answer.message) throw new Error("The agent's answer had no message");
+type PieceIds = { id: number; quantity?: number }[] | null | undefined;
 
-  // Anything the model invented is dropped; only real catalog products stay.
-  const pieces = (answer.pieces ?? []).flatMap(({ id, quantity }) => {
+// Anything the model invented is dropped; only real catalog products stay.
+const toPieces = (ids: PieceIds): Piece[] =>
+  (Array.isArray(ids) ? ids : []).flatMap(({ id, quantity }) => {
     const product = productById(Number(id));
     return product ? [{ slot: slotForProduct(product), product, quantity: Math.min(Math.max(Math.round(quantity ?? 1), 1), MAX_QUANTITY) }] : [];
   });
+
+function parseReply(text: string, limit = MAX_PIECES): AgentReply {
+  const json = text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1);
+  const answer = JSON.parse(json) as { message?: string; pieces?: PieceIds; budget?: number | null; wall?: number | null; depth?: number | null; page?: unknown; add?: PieceIds; checkout?: unknown; suggestions?: unknown };
+  if (!answer.message) throw new Error("The agent's answer had no message");
+
+  const pieces = toPieces(answer.pieces);
+  const added = toPieces(answer.add);
+  const suggestions = Array.isArray(answer.suggestions) ? answer.suggestions.filter((item): item is string => typeof item === "string" && item.trim() !== "") : [];
 
   return {
     message: answer.message,
@@ -166,6 +212,9 @@ function parseReply(text: string, limit = MAX_PIECES): AgentReply {
     dimensions: toDimensions(answer.wall, answer.depth),
     // Only real pages of the site; anything else the model names is dropped.
     page: isAgentPage(answer.page) ? answer.page : null,
+    addToCart: added.length > 0 ? added : null,
+    checkout: answer.checkout === true,
+    suggestions: suggestions.slice(0, MAX_SUGGESTIONS),
     source: "ai",
   };
 }
@@ -184,7 +233,7 @@ function rulesReply(request: string, { budget, dimensions, lang }: AgentContext)
   const newBudget = stated ? Number(stated[0]) : cheaper ? Math.round(budget * 0.8) : budget;
   const pieces = buildRoom(room, size, newBudget, { liked: [], skipped: [] }, 3);
 
-  return { message: TEXT[lang].agentRules(roomTotal(pieces)), pieces, budget: newBudget, dimensions: statedRoom, page: null, source: "rules" };
+  return { message: TEXT[lang].agentRules(roomTotal(pieces)), pieces, budget: newBudget, dimensions: statedRoom, page: null, addToCart: null, checkout: false, suggestions: [], source: "rules" };
 }
 
 // What the server is told about the conversation, so the store can read it later: a random id per chat in this
@@ -213,7 +262,7 @@ export async function askAgent(messages: ChatMessage[], context: AgentContext): 
     const kind = context.search ? "search" : "designer";
     const conversation: Conversation = { id: conversationId(kind), kind, page: context.route, product: context.viewing ? Number(context.viewing.id) : undefined, lang: context.lang };
     const preview = await previewAsk();
-    const reply = preview ? await preview(system, messages) : await serverAsk(system, messages, conversation);
+    const reply = preview ? await preview(system, messages) : await serverAsk(system, messages, conversation, context);
     return parseReply(reply, context.search ? MAX_SEARCH_RESULTS : MAX_PIECES);
   } catch {
     // The designer could not answer; counted so the store sees when it is down.

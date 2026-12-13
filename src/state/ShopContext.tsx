@@ -88,6 +88,8 @@ export interface AgentTurn {
   pieces?: Piece[];
   // A page of the site the assistant pointed to.
   page?: string;
+  // Follow-ups the visitor can tap, offered with the latest answer.
+  suggestions?: string[];
 }
 
 const ShopContext = createContext<Shop | null>(null);

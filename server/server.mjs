@@ -18,6 +18,7 @@ import { orderMails, orderSheet } from "./order-sheet.mjs";
 import { cleanPhoto, cleanProduct, createCatalogStore, MAX_PHOTO_BYTES, nextProductId } from "./catalog.mjs";
 import { conversationOf, createConversationStore } from "./conversations.mjs";
 import * as dataApi from "./data-api.mjs";
+import { askEsentrix, esentrixOn } from "./esentrix.mjs";
 import * as invoice4u from "./invoice4u.mjs";
 import { cleanDraft, cleanNotes, MAX_DRAFT_PHOTOS, writerPrompt } from "./product-writer.mjs";
 import { shoppingFeed } from "./shopping-feed.mjs";
@@ -679,11 +680,24 @@ async function askGemini({ system, messages, images = [] }) {
   return (data.candidates?.[0]?.content?.parts ?? []).map((part) => part.text ?? "").join("");
 }
 
+// The eSentriX agent answers when it is switched on; Gemini answers when it is off or fails.
+async function askDesigner(input) {
+  if (esentrixOn() && input?.esentrix) {
+    try {
+      const catalog = (await liveCatalog()).filter((product) => !product.hidden);
+      return await askEsentrix({ messages: input.messages, ...input.esentrix }, catalog);
+    } catch (error) {
+      console.error("eSentriX did not answer, Gemini answers instead:", error.message);
+    }
+  }
+  return { text: await askGemini(input) };
+}
+
 async function handleDesigner(request, response) {
   try {
     const input = await readJson(request);
-    const text = await askGemini(input);
-    sendJson(response, 200, { text });
+    const { text, session } = await askDesigner(input);
+    sendJson(response, 200, { text, ...(session ? { esentrix: session } : {}) });
     // The exchange is kept for the store to read; a robot's or a failed save is skipped quietly.
     const conversation = ROBOT.test(request.headers["user-agent"] ?? "") ? null : conversationOf(input, text);
     if (conversation) conversations.put(conversation).catch((error) => console.error("Conversation not saved:", error.message));

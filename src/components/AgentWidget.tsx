@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { CATEGORIES, type Product } from "../data/catalog";
-import { askAgent } from "../lib/agent";
+import { askAgent, type AgentReply } from "../lib/agent";
 import { buildRoom, NO_TASTE, pieceAlone, roomTotal, type Piece } from "../lib/designer";
 import { navigate } from "../hooks/useRoute";
 import { pageKind } from "../lib/agentPages";
@@ -51,6 +51,25 @@ function Suggestions({ pieces }: { pieces: Piece[] }) {
   );
 }
 
+// What the agent did for the visitor: puts what they asked for in the cart and opens the cart to pay.
+export function useAgentActions() {
+  const { addToCart, openCart, cartLines } = useShop();
+  const act = (reply: AgentReply) => {
+    reply.addToCart?.forEach((piece) => addToCart(piece.product.id, piece.quantity));
+    if (reply.addToCart || reply.checkout) openCart();
+  };
+  return { act, cart: cartLines };
+}
+
+// The answer as one turn of the conversation.
+export const turnOf = (reply: AgentReply, route: string): AgentTurn => ({
+  role: "assistant",
+  content: reply.message,
+  pieces: reply.pieces ?? undefined,
+  page: reply.page && reply.page !== route ? reply.page : undefined,
+  suggestions: reply.suggestions.length > 0 ? reply.suggestions : undefined,
+});
+
 interface AgentChatProps {
   route: string;
   // The product the visitor is looking at, or the one the buddy was talking about.
@@ -67,6 +86,7 @@ export function AgentChat({ route, viewing, focus, onClose }: AgentChatProps) {
   const [thinking, setThinking] = useState(false);
   const [offline, setOffline] = useState(false);
   const about = viewing ?? focus;
+  const { act, cart } = useAgentActions();
   const log = useRef<HTMLDivElement>(null);
   // Voice: the visitor can talk instead of typing, and hear the answers.
   const [readAloud, setReadAloud] = usePersistentState("betak.voice", false);
@@ -86,8 +106,9 @@ export function AgentChat({ route, viewing, focus, onClose }: AgentChatProps) {
 
     const messages = history.map(({ role, content }) => ({ role, content }));
     const dimensions = { wall: agentBrief.wall ?? DEFAULT_ROOM.wall, depth: agentBrief.depth ?? DEFAULT_ROOM.depth };
-    const reply = await askAgent(messages, { pieces: agentRoom ?? [], budget: agentBrief.budget ?? DEFAULT_BUDGET, dimensions, lang, viewing: about, route });
-    setTurns([...history, { role: "assistant", content: reply.message, pieces: reply.pieces ?? undefined, page: reply.page && reply.page !== route ? reply.page : undefined }]);
+    const reply = await askAgent(messages, { pieces: agentRoom ?? [], budget: agentBrief.budget ?? DEFAULT_BUDGET, dimensions, lang, viewing: about, route, cart });
+    setTurns([...history, turnOf(reply, route)]);
+    act(reply);
     setOffline(reply.source === "rules");
     if (readAloud || askedByVoice.current) speak(reply.message, lang);
     askedByVoice.current = false;
@@ -179,6 +200,11 @@ export function AgentChat({ route, viewing, focus, onClose }: AgentChatProps) {
           <div className="agent-turn" key={index}>
             <p className={`bubble ${turn.role}`}>{turn.content}</p>
             {turn.pieces && <Suggestions pieces={turn.pieces} />}
+            {turn.suggestions && index === turns.length - 1 && !thinking && (
+              <div className="chips">
+                {turn.suggestions.map((suggestion) => <button className="chip" onClick={() => void send(suggestion)} key={suggestion}>{suggestion}</button>)}
+              </div>
+            )}
             {turn.page && (
               <button className="agent-go" onClick={() => goTo(turn.page!)}>
                 {t.agentGo}: {pageLabel(turn.page, t, lang)} <span aria-hidden="true">{lang === "he" ? "←" : "→"}</span>

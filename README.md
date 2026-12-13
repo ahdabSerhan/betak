@@ -48,7 +48,28 @@ GOOGLE_CLOUD_PROJECT=cs-poc-powbbzquo5jfciibv06ma0z GOOGLE_ACCESS_TOKEN=$(gcloud
 Settings (environment variables): `GEMINI_MODEL` (default `gemini-3.8-flash`), `VERTEX_LOCATION` (default `global`).
 If the call fails, the chat still answers with the rule-based builder in `src/lib/designer.ts`.
 
-## Connecting the eSentriX agent
+## The eSentriX agent behind Betak's own chat
+
+With `ESENTRIX_STORE` set on the server, the floating chat, its buddy and the header search's AI keep Betak's look but
+their answers come from the eSentriX agent (`server/esentrix.mjs`, `POST /api/ucp/discover`). Unset, nothing changes.
+
+- The server sends the visitor's question, their cart and the product they are looking at, so the agent can suggest
+  what goes with it. eSentriX keeps the conversation; the browser keeps its session in `sessionStorage` (`betak.esentrix`).
+- Products in the answer are matched to Betak's own by id, product page or a name only one product has; anything
+  else is dropped, so the chat never shows a product Betak does not sell.
+- When the visitor asks the agent to add something or to pay, it goes into Betak's own cart and the cart opens, so
+  the order is paid with Betak's checkout (Invoice4U / UPay) as any other order.
+- If eSentriX does not answer, Gemini answers as before.
+- Settings: `ESENTRIX_STORE` (Betak's store id in CommerceOS, e.g. `betak`), `ESENTRIX_API` (default the eSentriX
+  core backend). Betak's store in CommerceOS must allow the `web` channel, or eSentriX refuses and Gemini answers.
+- Try it locally (in two terminals; `AI_SERVER` keeps `npm run dev` from sending the chat to the live site):
+
+```bash
+npm run build && ORDERS_STORE=memory ESENTRIX_STORE=betak npm start
+AI_SERVER=http://localhost:8080 npm run dev
+```
+
+## Swapping in eSentriX's own widget
 
 The floating chat, its buddy and the header search's AI are built in. `VITE_ESENTRIX_STORE` switches all three to
 eSentriX; unset, the site keeps its own.
