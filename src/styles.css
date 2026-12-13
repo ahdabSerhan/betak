@@ -888,6 +888,9 @@ header.site { background: rgba(255, 255, 255, .82); backdrop-filter: blur(14px) 
 .fabric-chosen img { width: 56px; height: 42px; object-fit: cover; border-radius: 4px; border: 1px solid var(--rule); }
 .fabric-dialog { --rule: #dedbd5; display: grid; gap: 12px; padding: 22px 20px 0; max-height: calc(100dvh - 32px); overflow-y: auto; }
 .fabric-head h2 { margin: 0; font-size: 24px; }
+/* What the open catalog's fabric is like: its type, feel, care and who it suits. */
+.fabric-about { display: grid; gap: 4px; padding: 12px 14px; background: #f4f1ec; border: 1px solid var(--rule); border-radius: 8px; font-size: 14px; line-height: 1.5; }
+.fabric-about p { margin: 0; }
 .fabric-preview { margin: 0; display: grid; gap: 8px; position: sticky; inset-block-start: 0; z-index: 1; background: var(--surface); padding-block: 4px 8px; }
 .fabric-preview-photo, .fabric-preview img { width: 100%; height: auto; aspect-ratio: auto; max-height: min(260px, 28dvh); object-fit: contain; background: #f4f1ec; border: 1px solid var(--rule); border-radius: 8px; padding: 12px; }
 .fabric-preview figcaption { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
