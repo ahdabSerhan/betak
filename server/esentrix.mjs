@@ -61,18 +61,20 @@ export function discoverRequest({ session, message, lang, cart, viewing }) {
 
 const PRODUCT_PATH = /\/product\/(\d+)(?:-|$)/;
 
-// Betak's product for one eSentriX item: by its id, by the product page it came from, or by its exact name.
-// Anything that matches no product of Betak's is dropped, so the chat never shows a product the store does not sell.
+// Betak's product for one eSentriX item: by the product page it came from, by its id, or by a name only one product has.
+// CommerceOS gives items its own ids, so an id counts only when the item's name agrees; anything unmatched is dropped,
+// so the chat never shows a product the store does not sell.
 export function productIdOf(item, catalog) {
-  const ids = new Set(catalog.map((product) => product.id));
-  const byId = Number(String(item?.item_id ?? "").match(/(\d+)$/)?.[1]);
-  if (ids.has(byId)) return byId;
+  const byId = new Map(catalog.map((product) => [product.id, product]));
+  const titles = [item?.title, item?.product_name, ...Object.values(item?.title_i18n ?? {})].map((title) => String(title ?? "").trim()).filter(Boolean);
+  const named = (product) => titles.length === 0 || titles.includes(product.name.he) || titles.includes(product.name.en);
   const page = Object.values(item?.metadata ?? {}).map((value) => String(value).match(PRODUCT_PATH)?.[1]).find(Boolean);
-  if (ids.has(Number(page))) return Number(page);
-  const titles = [item?.title, ...Object.values(item?.title_i18n ?? {})].map((title) => String(title ?? "").trim()).filter(Boolean);
+  if (byId.has(Number(page))) return Number(page);
+  const fromId = byId.get(Number(String(item?.item_id ?? "").match(/(\d+)$/)?.[1]));
+  if (fromId && named(fromId)) return fromId.id;
   // Several products can share a name (two models called Camila), so a name counts only when it fits one product.
-  const named = catalog.filter((product) => titles.includes(product.name.he) || titles.includes(product.name.en));
-  return named.length === 1 ? named[0].id : null;
+  const matches = titles.length > 0 ? catalog.filter((product) => named(product)) : [];
+  return matches.length === 1 ? matches[0].id : null;
 }
 
 const quantityOf = (value) => Math.min(Math.max(Math.round(Number(value) || 1), 1), MAX_QUANTITY);
