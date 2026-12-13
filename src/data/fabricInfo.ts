@@ -43,16 +43,16 @@ const INFO: Record<string, Record<Lang, FabricInfo>> = {
   },
   dallas: {
     he: {
-      type: "בד בוקלה",
-      feel: "סוג של בוקלה: לולאות חוט שנותנות לבד מרקם בולט ונעים, ומראה חם ועכשווי.",
-      care: "כמו כל בוקלה, לכלוך נתפס בין הלולאות. שאיבה קבועה וטיפול מהיר בכתם, בטפיחה עדינה, שומרים עליו יפה.",
-      suits: "מתאים למי שאוהב מרקם ומגע רך. ציפורניים של חיות מחמד עלולות למשוך את הלולאות.",
+      type: "בד רך עם מרקם",
+      feel: "בד רך ונעים במגע, עם שערות קצרות ומרקם גלי עדין שנותן לו מראה חם ועשיר.",
+      care: "שואבים מדי פעם עם מברשת רכה כדי לשמור על המרקם. כתם מנקים בטפיחה עם מטלית לחה, בלי לשפשף.",
+      suits: "מתאים למי שמחפש ספה רכה ונעימה במיוחד, עם מראה חמים לסלון.",
     },
     en: {
-      type: "Boucle",
-      feel: "A kind of boucle: looped yarns give the fabric a soft, raised texture and a warm, modern look.",
-      care: "As with any boucle, dirt catches between the loops. Regular vacuuming and treating a stain quickly, blotting gently, keep it looking good.",
-      suits: "Suits anyone who loves texture and a soft touch. Pet claws can pull the loops.",
+      type: "Soft textured fabric",
+      feel: "A soft fabric that is pleasant to the touch, with short fibres and a gentle wavy texture that gives it a warm, rich look.",
+      care: "Vacuum now and then with a soft brush to keep the texture. Blot a stain with a damp cloth, without rubbing.",
+      suits: "Suits anyone looking for an especially soft, comfortable sofa with a warm look in the living room.",
     },
   },
   reef: {
