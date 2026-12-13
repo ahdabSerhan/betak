@@ -1428,6 +1428,8 @@ body:has(.find) .agent-dock { display: none; }
 
 /* On phones the header tools never grow wider than the screen, so the page cannot scroll sideways. */
 @media (max-width: 760px) { .tools { max-width: 100%; min-width: 0; } .head-search { min-width: 0; } }
+/* On wide screens the header tools stay on one row: the search box gives up width, the links never wrap under it. */
+@media (min-width: 761px) { .tools { flex: 1 1 auto; flex-wrap: nowrap; justify-content: flex-end; min-width: 0; } .tools > .icon-btn { white-space: nowrap; } }
 
 /* How to pay by card: the method (card or a wallet) and the number of installments. */
 .order-form .pay-how { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); }
