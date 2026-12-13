@@ -17,13 +17,13 @@ const INFO: Record<string, Record<Lang, FabricInfo>> = {
     he: {
       type: "בד חלק ורחיץ",
       feel: "בד חלק ונעים במגע, עם מראה נקי ואחיד.",
-      care: "רחיץ וקל לניקוי: את רוב הכתמים אפשר להוריד במטלית לחה עם מעט סבון עדין.",
+      care: "רחיץ וקל לניקוי: מנקים אותו במטלית לחה או במגבון לח, ואת רוב הכתמים אפשר להוריד עם מעט סבון עדין.",
       suits: "מתאים למשפחות עם ילדים ולשימוש יומיומי, למי שרוצה ספה שקל לשמור עליה נקייה.",
     },
     en: {
       type: "Smooth, washable fabric",
       feel: "A smooth fabric that is pleasant to the touch, with a clean, even look.",
-      care: "Washable and easy to clean: most stains come off with a damp cloth and a little mild soap.",
+      care: "Washable and easy to clean: wipe it with a damp cloth or a wet wipe, and most stains come off with a little mild soap.",
       suits: "Suits families with children and everyday use, for anyone who wants a sofa that is easy to keep clean.",
     },
   },
