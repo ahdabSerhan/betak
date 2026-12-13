@@ -74,7 +74,11 @@ export function productIdOf(item, catalog) {
   if (fromId && named(fromId)) return fromId.id;
   // Several products can share a name (two models called Camila), so a name counts only when it fits one product.
   const matches = titles.length > 0 ? catalog.filter((product) => named(product)) : [];
-  return matches.length === 1 ? matches[0].id : null;
+  if (matches.length === 1) return matches[0].id;
+  // The store's website words some titles differently ("ספה תלת דגם ספיידר"), so a model name only one product has also counts.
+  const models = titles.map((title) => title.split(" דגם ").at(-1)).filter((model, i) => model !== titles[i]);
+  const byModel = models.length > 0 ? catalog.filter((product) => product.he && models.includes(product.he)) : [];
+  return byModel.length === 1 ? byModel[0].id : null;
 }
 
 const quantityOf = (value) => Math.min(Math.max(Math.round(Number(value) || 1), 1), MAX_QUANTITY);
