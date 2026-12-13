@@ -7,7 +7,7 @@ import { usePersistentState } from "../hooks/usePersistentState";
 import { describeDesign, designRows, isMattress, mattressSize, rulesFor, savedDesign, sizeExtra, sizeKey, sizeLabel, type Design, type SpecRow } from "../lib/custom";
 import type { Piece } from "../lib/designer";
 import type { RoomDimensions } from "../lib/measure";
-import { askEsentrix, esentrixEnabled, loadEsentrixWidget } from "../lib/esentrix";
+import { askEsentrix, loadEsentrixWidget } from "../lib/esentrix";
 import { fetchOffer, OFFER_PARAM, type Offer } from "../lib/offers";
 import { TEXT, type Lang, type Text } from "../i18n/text";
 
@@ -195,10 +195,11 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       agentOpen,
       openAgent: (prompt) => {
         countStep("designer");
-        // With eSentriX connected, its widget is the store's agent.
-        if (esentrixEnabled) return askEsentrix(prompt);
-        if (prompt) setAgentPrompt(prompt);
-        setAgentOpen(true);
+        // The eSentriX widget (index.html) is the store's agent; the site's own chat is off.
+        return askEsentrix(prompt);
+        // if (esentrixEnabled) return askEsentrix(prompt);
+        // if (prompt) setAgentPrompt(prompt);
+        // setAgentOpen(true);
       },
       closeAgent: () => setAgentOpen(false),
       agentPrompt,

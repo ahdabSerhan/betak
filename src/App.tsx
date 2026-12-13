@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { AccessibilityMenu } from "./components/AccessibilityMenu";
-import { AgentWidget } from "./components/AgentWidget";
+// The site's own chat, replaced by the eSentriX widget in index.html.
+// import { AgentWidget } from "./components/AgentWidget";
 import { CartDrawer } from "./components/CartDrawer";
 import { CookieNotice } from "./components/CookieNotice";
 import { SalePopup } from "./components/SalePopup";
@@ -12,7 +13,7 @@ import { CATEGORIES } from "./data/catalog";
 import { useRoute } from "./hooks/useRoute";
 import { isRoute, productFromRoute, USES_PATHS } from "./lib/routes";
 import { countView } from "./lib/visits";
-import { esentrixEnabled } from "./lib/esentrix";
+// import { esentrixEnabled } from "./lib/esentrix";
 import { startSmoothScroll } from "./lib/motion";
 import { About } from "./pages/About";
 import { AdminOrders } from "./pages/AdminOrders";
@@ -96,7 +97,7 @@ export function App() {
         <GoogleReviews />
       </main>
       <Footer />
-      {!esentrixEnabled && <AgentWidget viewing={product} route={route} />}
+      {/* {!esentrixEnabled && <AgentWidget viewing={product} route={route} />} */}
       <FloatingContact />
       <AccessibilityMenu />
       <CookieNotice />

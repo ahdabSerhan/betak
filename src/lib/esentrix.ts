@@ -14,7 +14,7 @@ export const esentrixEnabled = ESENTRIX.storeId !== "";
 
 // Adds the one script tag CommerceOS gives a store (Channels → Website).
 export function loadEsentrixWidget(lang: Lang) {
-  if (!esentrixEnabled || document.querySelector("script[data-esentrix-agent]")) return;
+  if (!esentrixEnabled || document.querySelector('script[data-esentrix-agent], script[src$="/sdk/embed.js"]')) return;
   const script = document.createElement("script");
   script.src = ESENTRIX.embedSrc;
   script.defer = true;
