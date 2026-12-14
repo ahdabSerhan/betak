@@ -3,6 +3,7 @@ import { AccessibilityMenu } from "./components/AccessibilityMenu";
 import { AgentWidget } from "./components/AgentWidget";
 import { CartDrawer } from "./components/CartDrawer";
 import { CookieNotice } from "./components/CookieNotice";
+import { SalePopup } from "./components/SalePopup";
 import { FloatingContact } from "./components/FloatingContact";
 import { Footer } from "./components/Footer";
 import { GoogleReviews } from "./components/GoogleReviews";
@@ -79,7 +80,7 @@ export function App() {
   if (route === "admin") {
     return (
       <>
-        <main id="main" tabIndex={-1}><AdminOrders page={window.location.pathname.startsWith("/admin/products") ? "products" : window.location.pathname.startsWith("/admin/checkouts") ? "checkouts" : window.location.pathname.startsWith("/admin/orders") ? "orders" : "dashboard"} /></main>
+        <main id="main" tabIndex={-1}><AdminOrders page={window.location.pathname.startsWith("/admin/conversations") ? "conversations" : window.location.pathname.startsWith("/admin/products") ? "products" : window.location.pathname.startsWith("/admin/offers") ? "offers" : window.location.pathname.startsWith("/admin/checkouts") ? "checkouts" : window.location.pathname.startsWith("/admin/orders") ? "orders" : "dashboard"} /></main>
         <AccessibilityMenu />
       </>
     );
@@ -100,6 +101,8 @@ export function App() {
       <AccessibilityMenu />
       <CookieNotice />
       {cartOpen && <CartDrawer />}
+      {/* The year-end sale window waits while the cart is open and never shows after an order. */}
+      {route !== "paid" && <SalePopup paused={cartOpen} />}
     </>
   );
 }

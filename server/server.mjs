@@ -10,11 +10,14 @@ import { fileURLToPath } from "node:url";
 import { adminConfig, checkAdmin, passwordSignIn } from "./admin-auth.mjs";
 import { cleanEdit, cleanImport, cleanOrder, createOrderStore, linePrice, firestoreLocation } from "./orders.mjs";
 import { cleanMessage, createMessageStore } from "./messages.mjs";
+import { cleanOffer, createOfferStore, newOfferId, publicOffer, validOfferId } from "./offers.mjs";
 import { cleanCheckout, createCheckoutStore, validCheckoutId } from "./checkouts.mjs";
-import { cleanVisit, createVisitStore } from "./visits.mjs";
+import { cleanVisit, createVisitStore, ROBOT } from "./visits.mjs";
 import { alertsEnabled, messageAlert, sendAlert } from "./mail.mjs";
 import { orderMails, orderSheet } from "./order-sheet.mjs";
 import { cleanPhoto, cleanProduct, createCatalogStore, MAX_PHOTO_BYTES, nextProductId } from "./catalog.mjs";
+import { conversationOf, createConversationStore } from "./conversations.mjs";
+import * as dataApi from "./data-api.mjs";
 import * as invoice4u from "./invoice4u.mjs";
 import { cleanDraft, cleanNotes, MAX_DRAFT_PHOTOS, writerPrompt } from "./product-writer.mjs";
 import { shoppingFeed } from "./shopping-feed.mjs";
@@ -86,6 +89,11 @@ const messages = createMessageStore({ getToken: accessToken, getProject: project
 const checkouts = createCheckoutStore({ getToken: accessToken, getProject: projectId });
 const catalogStore = createCatalogStore({ getToken: accessToken, getProject: projectId });
 const visits = createVisitStore({ getToken: accessToken, getProject: projectId });
+const offers = createOfferStore({ getToken: accessToken, getProject: projectId });
+const conversations = createConversationStore({ getToken: accessToken, getProject: projectId });
+
+// The store's ready-made cart an order or draft comes from, or null for an ordinary cart (or an id that is not one).
+const offerOf = async (id) => (validOfferId(id) ? offers.get(id) : null);
 
 // A check that says when one visitor sent more than perHour forms in the last hour; more is a script filling the form.
 function hourlyLimit(perHour) {
@@ -120,6 +128,10 @@ async function handleVisit(request, response) {
 const PRICES = existsSync(join(SITE_ROOT, "prices.json")) ? JSON.parse(readFileSync(join(SITE_ROOT, "prices.json"), "utf8")) : {};
 // What each chosen size adds, by product id and measure, e.g. { "1686": { "width": { "310": 100 } } }.
 const SIZE_PRICES = existsSync(join(SITE_ROOT, "size-prices.json")) ? JSON.parse(readFileSync(join(SITE_ROOT, "size-prices.json"), "utf8")) : {};
+// What a matching ottoman adds to a sofa, by its size, and which product types offer one.
+const OTTOMAN_PRICES = existsSync(join(SITE_ROOT, "ottoman-prices.json")) ? JSON.parse(readFileSync(join(SITE_ROOT, "ottoman-prices.json"), "utf8")) : { types: [], prices: {} };
+// What a bedding box adds to a bed, which bed types offer one, and the beds built with one.
+const STORAGE_PRICES = existsSync(join(SITE_ROOT, "storage-prices.json")) ? JSON.parse(readFileSync(join(SITE_ROOT, "storage-prices.json"), "utf8")) : { types: [], included: [], prices: {} };
 
 // --- The live catalog: the built-in products with the store's own changes over them ----------------
 
@@ -188,7 +200,17 @@ function currentPrice(productId) {
   if (record) return record.hidden ? undefined : storePrice(record);
   return PRICES[productId];
 }
-const priceOf = (productId, size) => linePrice(currentPrice(productId), SIZE_PRICES[productId], size);
+// The product's type right now (the store may have changed it or added the product).
+const currentType = (productId) => (saved.products.find((item) => item.id === Number(productId)) ?? BUILT_IN_BY_ID.get(Number(productId)))?.type;
+// What each chosen size adds; sofas sold with an ottoman also price the one added to them, and beds a bedding box.
+function sizePricesOf(productId) {
+  const type = currentType(productId);
+  const ottoman = OTTOMAN_PRICES.types.includes(type) || OTTOMAN_PRICES.products?.includes(Number(productId));
+  const storage = STORAGE_PRICES.types.includes(type) && !STORAGE_PRICES.included.includes(Number(productId));
+  if (!ottoman && !storage) return SIZE_PRICES[productId];
+  return { ...SIZE_PRICES[productId], ...(ottoman && { ottoman: OTTOMAN_PRICES.prices }), ...(storage && { storage: STORAGE_PRICES.prices }) };
+}
+const priceOf = (productId, size) => linePrice(currentPrice(productId), sizePricesOf(productId), size);
 
 
 // The page of a product the store changed or added, written from the live catalog so search engines
@@ -337,8 +359,10 @@ async function mailOrder(order, request) {
 // The order stays saved either way, so the store can still call the customer.
 async function payPage(order, input, request) {
   if (cashier === upay) return upay.paymentUrl(order, siteUrl(request));
-  return invoice4u.paymentUrl(order, siteUrl(request), invoice4u.cleanChoice(input?.pay)).catch((error) => {
+  return invoice4u.paymentUrl(order, siteUrl(request), invoice4u.cleanChoice(input?.pay)).catch(async (error) => {
     console.error(error.message);
+    // The reason is kept on the order, so the store sees it on the orders page.
+    await orders.setPayment(order.id, { ...order.payment, error: error.message.slice(0, 300) }).catch(() => {});
     return "";
   });
 }
@@ -351,7 +375,11 @@ async function handleNewOrder(request, response) {
     const input = await readJson(request);
     // The order is priced from the catalog as it is now, including prices the store just changed.
     await savedProducts();
-    const { order, error } = cleanOrder(input, priceOf);
+    // An order from the store's ready-made cart takes the cart's agreed lines and prices, not the browser's.
+    const offer = await offerOf(input?.offer);
+    // A removed cart's link no longer orders anything.
+    if (input?.offer && !offer) return sendJson(response, 410, { error: "offer" });
+    const { order, error } = cleanOrder(input, priceOf, offer);
     if (error) return sendJson(response, 400, { error });
     if (order.payWith === "card" && !cashier.paymentsEnabled()) return sendJson(response, 409, { error: "payments-off" });
     if (order.payWith === "card") order.payment = cashier.newPayment();
@@ -370,6 +398,18 @@ async function handleNewOrder(request, response) {
     // The cart still sends the order on WhatsApp when this fails.
     console.error(error);
     sendJson(response, 502, { error: "Orders are unavailable right now." });
+  }
+}
+
+// The customer opens a ready-made cart from the store's link.
+async function handleOffer(response, id) {
+  try {
+    const offer = await offers.get(id);
+    if (!offer) return sendJson(response, 404, { error: "Not found" });
+    sendJson(response, 200, publicOffer(offer));
+  } catch (error) {
+    console.error(error);
+    sendJson(response, 502, { error: "Unavailable right now." });
   }
 }
 
@@ -398,7 +438,9 @@ async function handleNewMessage(request, response) {
 async function handleCheckoutDraft(request, response, id) {
   try {
     if (tooManyDrafts(request)) return sendJson(response, 429, { error: "Too many drafts" });
-    const checkout = cleanCheckout(await readJson(request), priceOf);
+    const input = await readJson(request);
+    const offer = await offerOf(input?.offer);
+    const checkout = cleanCheckout(offer ? { ...input, lines: offer.lines } : input, offer ? null : priceOf);
     // Without a phone or email there is nobody to call back, so nothing is kept.
     if (checkout) await checkouts.save(id, checkout);
     sendJson(response, 200, { ok: true });
@@ -470,9 +512,26 @@ async function handleOrderView(response, number, key) {
 
 // The most old orders one import may bring in.
 const MAX_IMPORT = 500;
+// The most orders or checkouts one delete may move.
+const MAX_CLEAR = 1000;
 
 // The payment token is only for UPay's report and the view key only for the customer, so the orders page sees neither.
 const withoutToken = ({ viewKey, ...order }) => (order.payment ? { ...order, payment: { ...order.payment, token: undefined } } : order);
+
+// The site's visits and orders for the store's back office, read-only.
+async function handleData(request, response, url) {
+  if (request.method !== "GET" || !dataApi.allowed(request)) return sendJson(response, 401, { error: "A data key is needed." });
+  try {
+    const days = url.searchParams.get("days");
+    if (url.pathname === "/api/data/visits") return sendJson(response, 200, dataApi.visitsReport(await visits.list(), await liveCatalog(), siteUrl(request), days));
+    if (url.pathname === "/api/data/conversations") return sendJson(response, 200, dataApi.conversationsReport(await conversations.list(dataApi.dayCount(days)), await liveCatalog()));
+    if (url.pathname === "/api/data/orders") return sendJson(response, 200, dataApi.ordersReport(await orders.list(), days));
+    sendJson(response, 404, { error: "Not found" });
+  } catch (error) {
+    console.error(error);
+    sendJson(response, 502, { error: "The data is unavailable right now." });
+  }
+}
 
 // The store's own admin page: list the orders, unfinished checkouts and contact messages, and mark them.
 async function handleAdmin(request, response, pathname) {
@@ -494,6 +553,15 @@ async function handleAdmin(request, response, pathname) {
       for (const order of incoming) if (await orders.addNumbered(order)) added++;
       return sendJson(response, 200, { added, existing: incoming.length - added });
     }
+    // Deletes orders and checkouts the store chose (test orders, cancelled, never finished): they move out of
+    // the admin, kept aside as deletedOrders/deletedCheckouts in Firestore. Order numbers carry on, never reused.
+    if (pathname === "/api/admin/orders/delete" && request.method === "POST") {
+      const input = await readJson(request);
+      const ids = (list, pattern) => (Array.isArray(list) ? list : []).map(String).filter((id) => pattern.test(id)).slice(0, MAX_CLEAR);
+      const removed = await orders.archive(ids(input.orders, /^\d+$/));
+      const removedCheckouts = await checkouts.archive(ids(input.checkouts, /^[a-f0-9]{32}$/));
+      return sendJson(response, 200, { orders: removed, checkouts: removedCheckouts });
+    }
     // The order sheet, as the emails show it.
     const sheet = pathname.match(/^\/api\/admin\/orders\/(\d+)\/sheet$/);
     if (sheet && request.method === "GET") {
@@ -513,6 +581,15 @@ async function handleAdmin(request, response, pathname) {
       }
       return sendJson(response, 200, { ok: true });
     }
+    // Ready-made carts: the list, a new one (its link id comes back), and removing one (its link stops working).
+    if (pathname === "/api/admin/offers" && request.method === "GET") return sendJson(response, 200, { offers: await offers.list() });
+    if (pathname === "/api/admin/offers" && request.method === "POST") {
+      const offer = cleanOffer(await readJson(request));
+      if (!offer) return sendJson(response, 400, { error: "lines" });
+      return sendJson(response, 201, { offer: await offers.add(newOfferId(), offer) });
+    }
+    const offerMatch = pathname.match(/^\/api\/admin\/offers\/([a-f0-9]{32})$/);
+    if (offerMatch && request.method === "DELETE") return sendJson(response, 200, { removed: await offers.archive(offerMatch[1]) });
     // The catalog page: every product as it is now, and what the store may choose from.
     if (pathname === "/api/admin/products" && request.method === "GET") {
       const products = await liveCatalog(true);
@@ -561,6 +638,10 @@ async function handleAdmin(request, response, pathname) {
       return sendJson(response, 200, { ok: true });
     }
     if (pathname === "/api/admin/visits" && request.method === "GET") return sendJson(response, 200, { days: await visits.list() });
+    if (pathname === "/api/admin/conversations" && request.method === "GET") {
+      const days = new URL(request.url, "http://local").searchParams.get("days");
+      return sendJson(response, 200, dataApi.conversationsReport(await conversations.list(dataApi.dayCount(days)), await liveCatalog()));
+    }
     if (pathname === "/api/admin/checkouts" && request.method === "GET") return sendJson(response, 200, { checkouts: await checkouts.list() });
     const checkoutMatch = pathname.match(/^\/api\/admin\/checkouts\/([a-f0-9]{32})$/);
     if (checkoutMatch && request.method === "PATCH") {
@@ -600,7 +681,12 @@ async function askGemini({ system, messages, images = [] }) {
 
 async function handleDesigner(request, response) {
   try {
-    sendJson(response, 200, { text: await askGemini(await readJson(request)) });
+    const input = await readJson(request);
+    const text = await askGemini(input);
+    sendJson(response, 200, { text });
+    // The exchange is kept for the store to read; a robot's or a failed save is skipped quietly.
+    const conversation = ROBOT.test(request.headers["user-agent"] ?? "") ? null : conversationOf(input, text);
+    if (conversation) conversations.put(conversation).catch((error) => console.error("Conversation not saved:", error.message));
   } catch (error) {
     // The site falls back to its rule-based designer when this fails.
     console.error(error);
@@ -692,6 +778,9 @@ createServer((request, response) => {
   if (pathname === "/api/messages") return request.method === "POST" ? handleNewMessage(request, response) : sendJson(response, 405, { error: "Use POST" });
   const draft = pathname.match(/^\/api\/checkouts\/([a-f0-9]{32})$/);
   if (draft) return request.method === "PUT" ? handleCheckoutDraft(request, response, draft[1]) : sendJson(response, 405, { error: "Use PUT" });
+  // A ready-made cart the store sent as a link; its random id is the only way to read it.
+  const offerPath = pathname.match(/^\/api\/offers\/([a-f0-9]{32})$/);
+  if (offerPath) return request.method === "GET" ? handleOffer(response, offerPath[1]) : sendJson(response, 405, { error: "Use GET" });
   if (pathname.startsWith("/api/admin/")) return handleAdmin(request, response, pathname);
   // The Google Analytics measurement ID, Tag Manager container and Meta pixel ID (public by nature):
   // GA_MEASUREMENT_ID, GTM_CONTAINER_ID, META_PIXEL_ID.
@@ -702,6 +791,8 @@ createServer((request, response) => {
       metaPixelId: process.env.META_PIXEL_ID ?? "",
     });
   }
+  // The back office reads the site's numbers here; only a caller with the data key gets an answer.
+  if (pathname.startsWith("/api/data/")) return handleData(request, response, url);
   if (pathname === "/api/payments/config") return sendJson(response, 200, cashier.paymentConfig());
   if (pathname === "/api/invoice4u/callback") return handleInvoice4uCallback(request, response, url);
   if (pathname === "/api/upay/ipn") return handlePaymentReport(request, response, url);
@@ -725,7 +816,7 @@ function servePage(request, response, url) {
   // One address per page: /sofas/ and /sofas are the same page, so the slash is dropped.
   if (pathname.length > 1 && pathname.endsWith("/")) return redirect(response, pathname.slice(0, -1) + url.search);
   // The admin pages and the after-payment page are the site's own app, never indexed and never cached.
-  if (pathname === "/admin" || pathname === "/admin/orders" || pathname === "/admin/checkouts" || pathname === "/admin/products" || pathname === "/paid") {
+  if (pathname === "/admin" || pathname === "/admin/orders" || pathname === "/admin/checkouts" || pathname === "/admin/products" || pathname === "/admin/offers" || pathname === "/paid") {
     response.writeHead(200, { "content-type": CONTENT_TYPES[".html"], "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" });
     return createReadStream(join(SITE_ROOT, "index.html")).pipe(response);
   }

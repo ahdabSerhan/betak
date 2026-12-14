@@ -5,11 +5,13 @@ import { cutoutOf } from "../data/cutouts";
 import { detailsOf, POLICIES } from "../data/details";
 import fabrics from "../data/fabrics.json";
 import { catalogsFor } from "../data/fabrics";
+import { fabricInfo } from "../data/fabricInfo";
 import { isMattress, rulesFor } from "./custom";
 import { colourName } from "./colours";
 import { TEXT, type Lang } from "../i18n/text";
 import { agentPagesText, describePage, isAgentPage } from "./agentPages";
 import { buildRoom, roomTotal, slotForProduct, type Piece, type RoomKey } from "./designer";
+import { countStep } from "./visits";
 import { DEPTH_RANGE, sizeOf, WALL_RANGE, type RoomDimensions } from "./measure";
 
 export interface ChatMessage {
@@ -66,6 +68,11 @@ const CATALOG = PRODUCTS.filter((product) => product.category === "rugs" || cuto
 const FULL_CATALOG = PRODUCTS.map(catalogLine).join("\n");
 // Every fabric colour the store offers, by its code on the fabric chart, with a name and the colour measured from the chart's photo.
 const FABRICS = fabrics.catalogs.map((catalog) => `${catalog.id}: ${catalog.swatches.map((swatch) => `${swatch.code} ${colourName(swatch.color)} ${swatch.color}`).join(", ")}`).join("\n");
+// What each catalog's fabric is like (type, feel, care, who it suits), in English.
+const FABRIC_KINDS = fabrics.catalogs.map((catalog) => {
+  const info = fabricInfo(catalog.id, "en");
+  return info ? `${catalog.id} (${catalog.name.he}): ${info.type}. ${info.feel} ${info.care} ${info.suits}` : "";
+}).filter(Boolean).join("\n");
 
 // What the store says about one product, for the AI.
 function productFacts(product: Product): string[] {
@@ -85,6 +92,8 @@ function instructions({ pieces, budget, dimensions, lang, viewing, route, search
     search ? FULL_CATALOG : CATALOG,
     "Fabric catalogs, one per line as catalog id: code name measured-colour, ...:",
     FABRICS,
+    "What each fabric catalog is like (use it to answer questions about fabrics, cleaning, pets and children; there are more fabrics beyond these catalogs, which a representative sends on WhatsApp):",
+    FABRIC_KINDS,
     search ? `The visitor typed this into the site's search box. Find the products that best match it (up to ${MAX_SEARCH_RESULTS}), best match first, and say in one sentence why they fit.` : "",
     `Products in the visitor's room so far (product id, name x quantity): ${current}. Budget for a room: ${budget} ILS.`,
     `The room is ${dimensions.wall} m along its main wall and ${dimensions.depth} m deep, unless the visitor gives other measurements.`,
@@ -109,6 +118,7 @@ function instructions({ pieces, budget, dimensions, lang, viewing, route, search
     "- Complete the look: when the visitor is interested in a product (looks at it, asks about it or wants to buy it), also suggest 1 or 2 products from other categories that go with it, and say in one short sentence why. Sofa or corner sofa: a coffee table, a TV unit or sideboard set, a rug, an armchair. Bed: a mattress of its size, a dresser or an ottoman. Dining table: 4 or 6 chairs, a sideboard. Armchair: a coffee table or a rug. Mattress: a bed of its size. Put the product and the suggestions in \"pieces\". Do not repeat a suggestion the visitor turned down.",
     "- What goes with what: match sizes (a coffee table about half to two thirds of the sofa's length; a rug wider than the sofa) and colours. Light neutral sofas (white, cream, beige, light grey) go with natural wood, walnut, black metal or marble and one accent colour; dark or colourful sofas (anthracite, navy, green, petrol, burgundy) with light wood, white or marble and a light rug; keep one wood tone in a room; a rug a shade lighter or darker than the sofa, not the same.",
     "- For anything the catalog and the delivery notes do not cover (stock, exact dates), say the store will confirm on WhatsApp.",
+    "- Never call the furniture \"custom-made\" (in Hebrew never \"התאמה אישית\"); say it is made in the visitor's sizes (\"במידות שלכם\").",
     `- Write to the visitor in their language (default: ${lang === "he" ? "Hebrew" : "English"}), warm and brief: 2 or 3 sentences.`,
     "- When a page of the site answers the visitor better (all the beds, the shipping policy, the terms, the room designer), set \"page\" to its key so they get a button to it. Do not link to the page they are already on.",
     "Answer with one JSON object and nothing else:",
@@ -128,11 +138,11 @@ async function previewAsk(): Promise<Ask | null> {
 }
 
 // On the real site the chat goes through the store's own server, which calls Gemini on Vertex AI.
-const serverAsk: Ask = async (system, messages) => {
+const serverAsk = async (system: string, messages: ChatMessage[], conversation: Conversation) => {
   const response = await fetch(AGENT_ENDPOINT, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ system, messages }),
+    body: JSON.stringify({ system, messages, conversation }),
   });
   if (!response.ok) throw new Error(`Designer server answered ${response.status}`);
   return ((await response.json()) as { text: string }).text;
@@ -185,13 +195,37 @@ function rulesReply(request: string, { budget, dimensions, lang }: AgentContext)
   return { message: TEXT[lang].agentRules(roomTotal(pieces)), pieces, budget: newBudget, dimensions: statedRoom, page: null, source: "rules" };
 }
 
+// What the server is told about the conversation, so the store can read it later: a random id per chat in this
+// browser tab (the designer and the search each have their own), the page and the language. Nothing about the visitor.
+interface Conversation { id: string; kind: "designer" | "search"; page: string; product?: number; lang: Lang }
+
+function conversationId(kind: Conversation["kind"]): string {
+  const key = `betak.chat.${kind}`;
+  try {
+    const saved = sessionStorage.getItem(key);
+    if (saved) return saved;
+    const id = [...crypto.getRandomValues(new Uint8Array(16))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+    sessionStorage.setItem(key, id);
+    return id;
+  } catch {
+    return "";
+  }
+}
+
 // Uses Claude inside the Claude preview, the store's server everywhere else, and rules if both fail.
 export async function askAgent(messages: ChatMessage[], context: AgentContext): Promise<AgentReply> {
   const system = instructions(context);
+  // The dashboard counts visits that asked the designer or the search a question.
+  countStep(context.search ? "search-ask" : "designer-ask");
   try {
-    const ask = (await previewAsk()) ?? serverAsk;
-    return parseReply(await ask(system, messages), context.search ? MAX_SEARCH_RESULTS : MAX_PIECES);
+    const kind = context.search ? "search" : "designer";
+    const conversation: Conversation = { id: conversationId(kind), kind, page: context.route, product: context.viewing ? Number(context.viewing.id) : undefined, lang: context.lang };
+    const preview = await previewAsk();
+    const reply = preview ? await preview(system, messages) : await serverAsk(system, messages, conversation);
+    return parseReply(reply, context.search ? MAX_SEARCH_RESULTS : MAX_PIECES);
   } catch {
+    // The designer could not answer; counted so the store sees when it is down.
+    if (!context.search) countStep("designer-offline");
     return rulesReply(messages[messages.length - 1].content, context);
   }
 }

@@ -19,6 +19,9 @@ const REPORT_VALUE_LENGTH = 200;
 // Invoice4U's payment type: one charge, or a charge split into installments.
 const TYPE = { regular: 1, installments: 2 };
 
+// An Israeli phone as digits only (0501234567): Invoice4U's payment page can fail on other shapes (its error 314).
+const localPhone = (phone) => String(phone ?? "").replace(/\D/g, "").replace(/^972/, "0");
+
 export const paymentsEnabled = () => Boolean(API_KEY);
 export const paymentConfig = () => ({ card: paymentsEnabled(), maxPayments: MAX_PAYMENTS, wallets: WALLETS });
 
@@ -45,7 +48,7 @@ export async function paymentUrl(order, siteUrl, choice) {
     Type: choice.payments > 1 ? TYPE.installments : TYPE.regular,
     PaymentsNum: choice.payments,
     FullName: order.name,
-    Phone: order.phone,
+    Phone: localPhone(order.phone),
     Email: order.email,
     Description: title,
     OrderIdClientUsage: number,
@@ -67,12 +70,16 @@ export async function paymentUrl(order, siteUrl, choice) {
     body: JSON.stringify({ request }),
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
-  const answer = (await response.json())?.d;
+  const text = await response.text();
+  // A refusal can come back as a web page instead of JSON.
+  const answer = text.trim().startsWith("{") ? JSON.parse(text)?.d : null;
   const page = String(answer?.ClearingRedirectUrl ?? "");
   // Anything but an https address in this field is the clearing company's error text.
   if (!page.startsWith("https://")) {
     const errors = (answer?.Errors ?? []).map((error) => `${error.ID} ${error.Error}`).join(", ");
-    throw new Error(`Invoice4U gave no payment page: ${errors || page || response.status}`);
+    // The answer repeats the request, so the key is cut out of anything that is kept.
+    const reason = (errors || page || text.slice(0, REPORT_VALUE_LENGTH)).replaceAll(API_KEY, "***");
+    throw new Error(`Invoice4U gave no payment page: HTTP ${response.status} ${reason}`);
   }
   return page;
 }

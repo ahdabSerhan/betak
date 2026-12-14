@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Product } from "../data/catalog";
 import { swatchLabel } from "../data/fabrics";
-import { designRows, EXTRA_PER_STEP, EXTRA_STEP_CM, FIRMNESS, seatChoices, SHOW_SEATS, sizeKey, sizeLabel, withWidth, type Design, type DesignRules } from "../lib/custom";
+import { designRows, hasFirmness, EXTRA_PER_STEP, EXTRA_STEP_CM, FIRMNESS, seatChoices, SHOW_SEATS, sizeKey, sizeLabel, withWidth, type Design, type DesignRules } from "../lib/custom";
 
 // "160x200" as the width and length of a design.
 const sizeOf = (size: string) => {
@@ -49,7 +49,7 @@ function Slider({ label, value, range, unit, onChange }: SliderProps) {
 function useChosen(design: Design): Record<Step, string> {
   const { t, lang } = useShop();
   return {
-    size: `${design.width} × ${design.depth} ${t.cm}`,
+    size: [`${design.width} × ${design.depth} ${t.cm}`, design.ottoman && t.ottomanWith(sizeLabel(design.ottoman)), design.storage && t.storageWith].filter(Boolean).join(" · "),
     seats: t.seatsCount(design.seats),
     fabric: design.colorCode ? swatchLabel(design.colorCode, lang) : t.colorCodeMissing,
     firmness: t.firmness[design.firmness],
@@ -85,7 +85,9 @@ export function DesignSummary({ product, design, rules }: { product: Product; de
 export function Configurator({ product, design, rules, onChange, onReset, fabricAsked = 0 }: ConfiguratorProps) {
   const { t } = useShop();
   const fabricStep = useRef<HTMLDivElement>(null);
-  const steps: Step[] = SHOW_SEATS && rules.seats.length > 0 ? ["size", "seats", "fabric", "firmness"] : ["size", "fabric", "firmness"];
+  // Seats only when shown and offered; seat softness only for pieces with a seat (not beds).
+  const steps: Step[] = (["size", "seats", "fabric", "firmness"] as Step[])
+    .filter((step) => (step !== "seats" || (SHOW_SEATS && rules.seats.length > 0)) && (step !== "firmness" || hasFirmness(rules)));
   const [open, setOpen] = useState<Step | null>("size");
   const change = (part: Partial<Design>) => onChange({ ...design, ...part });
 
@@ -140,6 +142,30 @@ export function Configurator({ product, design, rules, onChange, onReset, fabric
               </div>
             </div>
           </>
+        )}
+        {/* 3-seat sofas: a matching ottoman can be added, picked from a list. */}
+        {rules.ottomans && (
+          <label className="config-row" htmlFor={`ottoman-${product.id}`}>
+            <span>{t.ottomanSizes}</span>
+            <select id={`ottoman-${product.id}`} className="config-select" value={design.ottoman} onChange={(event) => change({ ottoman: event.target.value })}>
+              <option value="">{t.ottomanNone}</option>
+              {rules.ottomans.map(({ size, extra }) => (
+                <option value={size} key={size}>{`${sizeLabel(size)} ${t.cm} · ${t.ottomanPrice(money(extra))}`}</option>
+              ))}
+            </select>
+          </label>
+        )}
+        {/* Beds: a bedding box can be added. */}
+        {rules.storage && (
+          <div className="config-row">
+            <span>{t.storage}</span>
+            <div className="chips">
+              <button className="chip" aria-pressed={!design.storage} onClick={() => change({ storage: false })}>{t.storageNo}</button>
+              <button className="chip" aria-pressed={design.storage} onClick={() => change({ storage: true })}>
+                {t.storageYes}<small> · <bdi dir="ltr">+{money(rules.storage)}</bdi></small>
+              </button>
+            </div>
+          </div>
         )}
         {/* Sofas cost more above the size their listed price is for. */}
         {rules.priceBase.width && (

@@ -56,7 +56,7 @@ export const PRIVACY: Record<Lang, Statement> = {
         items: [
           "בהסכמתך המפורשת.",
           "עם ספקי שירותים חיצוניים (שילוח, סליקה, ענן, אנליטיקה).",
-          "באתר זה, הטקסט והתמונות שנשלחים למעצב החדרים ולעוזר הבינה המלאכותית מועברים לעיבוד ב-Google Cloud (Vertex AI).",
+          "באתר זה, הטקסט והתמונות שנשלחים למעצב החדרים ולעוזר הבינה המלאכותית מועברים לעיבוד ב-Google Cloud (Vertex AI). השיחות עם העוזר נשמרות אצלנו כדי לשפר את השירות, בלי שם, ומספרי טלפון וכתובות מייל שנכתבים בהן מוסתרים לפני השמירה.",
           "לצורך עמידה בדרישות חוק או צווי בית משפט.",
           "לשם מניעת הונאה, פעילות לא חוקית או נזק אפשרי.",
           "במסגרת שינוי מבנה עסקי (מיזוג, רכישה) – בכפוף להתחייבות הצד הרוכש למדיניות זו.",
@@ -163,7 +163,7 @@ export const PRIVACY: Record<Lang, Statement> = {
         items: [
           "With your explicit consent.",
           "With external service providers (delivery, payments, cloud, analytics).",
-          "On this site, the text and photos you send to the room designer and the AI assistant are processed on Google Cloud (Vertex AI).",
+          "On this site, the text and photos you send to the room designer and the AI assistant are processed on Google Cloud (Vertex AI). Conversations with the assistant are kept by us to improve the service, without your name; phone numbers and email addresses typed in them are hidden before saving.",
           "To comply with the law or court orders.",
           "To prevent fraud, illegal activity or possible harm.",
           "In a business change (merger, acquisition), provided the acquirer commits to this policy.",

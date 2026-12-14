@@ -8,7 +8,7 @@ const PAGES: Record<string, string> = {
   home: "home page with the catalogue of the store's picks",
   designer: "room designer: build a whole room in 3D, also on a photo of the visitor's room",
   saved: "the visitor's saved products",
-  about: "about Betak: we make every model ourselves, everything can be custom-made",
+  about: "about Betak: we make every model ourselves, every piece can be ordered in the size, fabric and colour the customer wants",
   contact: "contact details: phone, WhatsApp, email",
   shipping: "shipping policy: delivery areas, times and fees",
   terms: "terms of use: orders, cancellations, returns and warranty",

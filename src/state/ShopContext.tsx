@@ -2,11 +2,13 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { productById, type Product } from "../data/catalog";
 import { navigate } from "../hooks/useRoute";
 import { trackAddToCart } from "../lib/analytics";
+import { countStep } from "../lib/visits";
 import { usePersistentState } from "../hooks/usePersistentState";
 import { describeDesign, designRows, isMattress, mattressSize, rulesFor, savedDesign, sizeExtra, sizeKey, sizeLabel, type Design, type SpecRow } from "../lib/custom";
 import type { Piece } from "../lib/designer";
 import type { RoomDimensions } from "../lib/measure";
 import { askEsentrix, esentrixEnabled, loadEsentrixWidget } from "../lib/esentrix";
+import { fetchOffer, OFFER_PARAM, type Offer } from "../lib/offers";
 import { TEXT, type Lang, type Text } from "../i18n/text";
 
 // What the agent learned about the room: its measurements and the budget.
@@ -23,6 +25,9 @@ interface Shop {
   nameOf: (product: Product) => string;
   toggleLang: () => void;
   cartLines: CartLine[];
+  // A ready-made cart the store sent as a link; while it is open, the cart shows it instead of the visitor's own.
+  offer: Offer | null;
+  closeOffer: () => void;
   cartCount: number;
   cartTotal: number;
   clearCart: () => void;
@@ -73,7 +78,7 @@ interface Shop {
   roomFrom: Product | null;
 }
 
-export type OrderSize = { width: number; chaiseLength: number; size: string } | { mattress: string };
+export type OrderSize = { width: number; chaiseLength: number; size: string; ottoman: string; storage: string } | { mattress: string };
 
 // One message of the conversation with the assistant.
 export interface AgentTurn {
@@ -93,6 +98,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const [saved, setSaved] = usePersistentState<number[]>("betak.saved", []);
   const [designs, setDesigns] = usePersistentState<Record<number, Design>>("betak.designs", {});
   const [mattresses, setMattresses] = usePersistentState<Record<number, string>>("betak.mattresses", {});
+  const [offer, setOffer] = usePersistentState<Offer | null>("betak.offer", null);
   const [cartOpen, setCartOpen] = useState(false);
   const [agentOpen, setAgentOpen] = useState(false);
   const [agentPrompt, setAgentPrompt] = useState<string | null>(null);
@@ -110,6 +116,26 @@ export function ShopProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => loadEsentrixWidget(lang), [lang]);
 
+  // A ready-made cart link (?offer=…) fills the cart and opens it; a kept one is read again in case the store changed or removed it.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const id = url.searchParams.get(OFFER_PARAM) ?? offer?.id;
+    if (!id) return;
+    const fromLink = url.searchParams.has(OFFER_PARAM);
+    if (fromLink) {
+      url.searchParams.delete(OFFER_PARAM);
+      window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+    }
+    const opened = !offer || offer.id !== id;
+    fetchOffer(id).then((found) => {
+      if (found === undefined) return;
+      // A kept cart that was emptied meanwhile (the order went out) stays empty.
+      setOffer((current) => (fromLink || current?.id === id ? found : current));
+      if (found && opened) setCartOpen(true);
+    });
+    // Only once, when the site opens.
+  }, []);
+
   const addToCart = useCallback((productId: number, quantity = 1) => {
     const added = productById(productId);
     if (added && quantity > 0) trackAddToCart({ item_id: String(added.id), item_name: added.name.he, item_category: added.category, price: added.price, quantity });
@@ -120,7 +146,11 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     });
   }, [setCart]);
 
-  const clearCart = useCallback(() => setCart({}), [setCart]);
+  // An order went out: the cart and any ready-made cart it came from are emptied.
+  const clearCart = useCallback(() => {
+    setCart({});
+    setOffer(null);
+  }, [setCart, setOffer]);
 
   const toggleSaved = useCallback((productId: number) => {
     setSaved((current) => (current.includes(productId) ? current.filter((id) => id !== productId) : [...current, productId]));
@@ -150,7 +180,9 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       nameOf: (product) => product.name[lang],
       toggleLang: () => setLang(lang === "he" ? "en" : "he"),
       cartLines,
-      cartCount: cartLines.reduce((sum, line) => sum + line.quantity, 0),
+      offer,
+      closeOffer: () => setOffer(null),
+      cartCount: (offer ? offer.lines : cartLines).reduce((sum, line) => sum + line.quantity, 0),
       cartTotal: cartLines.reduce((sum, line) => sum + priceOf(line.product) * line.quantity, 0),
       addToCart,
       clearCart,
@@ -162,6 +194,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       closeCart: () => setCartOpen(false),
       agentOpen,
       openAgent: (prompt) => {
+        countStep("designer");
         // With eSentriX connected, its widget is the store's agent.
         if (esentrixEnabled) return askEsentrix(prompt);
         if (prompt) setAgentPrompt(prompt);
@@ -195,7 +228,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       sizeOf: (product) => {
         if (isMattress(product)) return { mattress: mattressOf(product) };
         const design = designOf(product);
-        return design ? { width: design.width, chaiseLength: design.chaiseLength, size: sizeKey(design) } : undefined;
+        return design ? { width: design.width, chaiseLength: design.chaiseLength, size: sizeKey(design), ottoman: design.ottoman, storage: design.storage ? "yes" : "" } : undefined;
       },
       extraOf,
       priceOf,
@@ -213,7 +246,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
         navigate("designer");
       },
     };
-  }, [lang, cart, saved, cartOpen, agentOpen, agentPrompt, agentTurns, agentRoom, roomFrom, roomPhoto, designs, setDesigns, mattresses, setMattresses, agentBrief, addToCart, toggleSaved, setLang, clearCart]);
+  }, [lang, cart, offer, setOffer, saved, cartOpen, agentOpen, agentPrompt, agentTurns, agentRoom, roomFrom, roomPhoto, designs, setDesigns, mattresses, setMattresses, agentBrief, addToCart, toggleSaved, setLang, clearCart]);
 
   return <ShopContext.Provider value={shop}>{children}</ShopContext.Provider>;
 }

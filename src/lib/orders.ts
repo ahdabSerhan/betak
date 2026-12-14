@@ -57,6 +57,8 @@ export interface NewOrder {
   lines: OrderLine[];
   // The draft this checkout saved while the customer typed; the server removes it once the order is in.
   checkoutId?: string;
+  // The store's ready-made cart the order comes from; the server prices it from that cart.
+  offer?: string;
 }
 
 // What the clearing company reported about a card payment; orders from before card payments have none.
@@ -66,12 +68,14 @@ export interface Payment {
   live: boolean;
   amount?: number | null;
   reference?: string;
+  // Why the clearing company gave no payment page, or why it refused the charge.
+  error?: string;
   payments?: string;
   reportedAt?: string;
 }
 
 // Older orders have only a name, phone, email and note, so the newer fields are optional.
-export interface Order extends Omit<NewOrder, "firstName" | "lastName" | "phone2" | "address" | "elevator" | "payWith" | "checkoutId"> {
+export interface Order extends Omit<NewOrder, "firstName" | "lastName" | "phone2" | "address" | "elevator" | "payWith" | "checkoutId" | "offer"> {
   id: string;
   number: number;
   name: string;
@@ -82,6 +86,8 @@ export interface Order extends Omit<NewOrder, "firstName" | "lastName" | "phone2
   payment?: Payment;
   // The status an order had in the old 2all admin; only imported orders have one.
   oldStatus?: string;
+  // The year-end sale discount, already taken off the total; older orders have none.
+  discount?: number;
   total: number;
   source: string;
   read: boolean;
@@ -186,6 +192,7 @@ export interface OrderEdit {
   note: string;
   address: Address;
   lines: OrderLine[];
+  discount: number;
 }
 
 // Saves the store's changes to an order; returns the saved fields (with the new total), or null when it failed.

@@ -1,6 +1,9 @@
 // Customer orders: checked here, kept in Firestore (or in memory for a local run with ORDERS_STORE=memory).
 // Firestore is reached over its REST API with the Cloud Run service account, so there are no dependencies.
 
+import { promoDiscount } from "./promo.mjs";
+import { deliveryLine } from "./offers.mjs";
+
 const FIRST_ORDER_NUMBER = Number(process.env.FIRST_ORDER_NUMBER ?? 5001);
 const LIST_LIMIT = 1000;
 const COMMIT_ATTEMPTS = 4;
@@ -32,7 +35,8 @@ const ADDRESS_FIELDS = { city: 60, street: 80, house: 10, entrance: 10, floor: 1
 
 // The order as the store keeps it, or an error message when something required is missing.
 // priceOf gives the catalog price of a product, so prices never come from the browser.
-export function cleanOrder(input, priceOf) {
+// A ready-made cart from the store (offer) brings its own agreed prices instead, and no sale discount on top.
+export function cleanOrder(input, priceOf, offer = null) {
   const firstName = text(input?.firstName, 40);
   const lastName = text(input?.lastName, 40);
   const phone = text(input?.phone, 30);
@@ -42,7 +46,9 @@ export function cleanOrder(input, priceOf) {
   const address = Object.fromEntries(Object.entries(ADDRESS_FIELDS).map(([key, max]) => [key, text(input?.address?.[key], max)]));
   const elevator = ["yes", "no"].includes(input?.elevator) ? input.elevator : "";
   const payWith = input?.payWith === "card" ? "card" : "phone";
-  const lines = (Array.isArray(input?.lines) ? input.lines : []).slice(0, 50).map((line) => {
+  // A ready-made cart that charges delivery now carries it as its own line.
+  const offerLines = offer && [...offer.lines, ...(offer.delivery ? [deliveryLine(offer.delivery)] : [])];
+  const lines = (offer ? offerLines : Array.isArray(input?.lines) ? input.lines : []).slice(0, 50).map((line) => {
     const productId = Number.isInteger(line?.productId) ? line.productId : 0;
     return {
       productId,
@@ -51,7 +57,7 @@ export function cleanOrder(input, priceOf) {
       design: text(line?.design, 500),
       specs: specRows(line?.specs),
       quantity: Math.min(99, Math.max(1, Math.trunc(Number(line?.quantity) || 1))),
-      price: priceOf ? priceOf(productId, line?.size) : Math.max(0, Number(line?.price) || 0),
+      price: offer ? line.price : priceOf ? priceOf(productId, line?.size) : Math.max(0, Number(line?.price) || 0),
     };
   });
 
@@ -62,16 +68,18 @@ export function cleanOrder(input, priceOf) {
   if (!elevator) return { error: "elevator" };
   if (lines.length === 0 || lines.some((line) => !line.name || line.price === undefined)) return { error: "lines" };
 
-  // The total is worked out here from the catalog prices.
-  const total = lines.reduce((sum, line) => sum + line.price * line.quantity, 0);
+  // The total is worked out here from the catalog prices, less the year-end sale discount when the cart reaches it.
+  const subtotal = lines.reduce((sum, line) => sum + line.price * line.quantity, 0);
+  const discount = offer ? 0 : promoDiscount(subtotal);
+  const total = subtotal - discount;
   const name = `${firstName} ${lastName}`;
   return {
-    order: { name, firstName, lastName, phone, phone2, email, address, elevator, payWith, note, lines, total, lang: input?.lang === "en" ? "en" : "he", source: "site", read: false },
+    order: { name, firstName, lastName, phone, phone2, email, address, elevator, payWith, note, lines, discount, total, lang: input?.lang === "en" ? "en" : "he", source: "site", read: false, ...(offer && { offerId: offer.id }), ...(offer?.delivery && { deliveryPaid: true }) },
   };
 }
 
 // What the store may change in an order from the admin page; the total is worked out again from the lines.
-const EDIT_FIELDS = ["name", "phone", "phone2", "email", "note", "address", "lines", "total"];
+const EDIT_FIELDS = ["name", "phone", "phone2", "email", "note", "address", "lines", "discount", "total"];
 export function cleanEdit(input) {
   const name = text(input?.name, 80);
   const phone = text(input?.phone, 30);
@@ -85,13 +93,17 @@ export function cleanEdit(input) {
     price: Math.max(0, Math.round(Number(line?.price) || 0)),
   })).filter((line) => line.name);
   if (name.length < 2 || phone.replace(/\D/g, "").length < 9 || lines.length === 0) return null;
+  const subtotal = lines.reduce((sum, line) => sum + line.price * line.quantity, 0);
+  // The store may keep, change or remove the order's discount; it never goes below zero or above the items.
+  const discount = Math.min(subtotal, Math.max(0, Math.round(Number(input?.discount) || 0)));
   return {
     name, phone, lines,
     phone2: text(input?.phone2, 30),
     email: text(input?.email, 120),
     note: text(input?.note, 1000),
     address: Object.fromEntries(Object.entries(ADDRESS_FIELDS).map(([key, max]) => [key, text(input?.address?.[key], max)])),
-    total: lines.reduce((sum, line) => sum + line.price * line.quantity, 0),
+    discount,
+    total: subtotal - discount,
   };
 }
 
@@ -181,6 +193,25 @@ export function firestore({ getToken, getProject }, { database = DATABASE, prefi
   return { call, docName };
 }
 
+// How many writes go in one commit (Firestore takes up to 500); even, so a copy and its delete stay together.
+const MOVE_BATCH = 400;
+
+// Moves documents to another collection, e.g. deleted orders to "deletedOrders": each is copied as it is, then
+// removed from where it was. Nothing is lost, and the copies can be brought back by hand.
+export async function moveDocuments({ call, docName }, from, to, ids) {
+  const writes = [];
+  for (const id of ids) {
+    const document = await call(`/${from}/${encodeURIComponent(id)}`);
+    if (!document) continue;
+    writes.push({ update: { name: await docName(`${to}/${id}`), fields: document.fields ?? {} } }, { delete: document.name });
+  }
+  const moved = writes.length / 2;
+  for (let start = 0; start < writes.length; start += MOVE_BATCH) {
+    await call(":commit", { method: "POST", body: { writes: writes.slice(start, start + MOVE_BATCH) } });
+  }
+  return moved;
+}
+
 // Firestore store for orders.
 function firestoreStore(cloud) {
   const { call, docName } = firestore(cloud);
@@ -244,6 +275,11 @@ function firestoreStore(cloud) {
       await call(`/orders/${encodeURIComponent(id)}?updateMask.fieldPaths=read&currentDocument.exists=true`, { method: "PATCH", body: { fields: toFields({ read }) } });
     },
 
+    // Moves deleted orders out of the list, to "deletedOrders". The order counter is left as it is.
+    async archive(ids) {
+      return moveDocuments({ call, docName }, "orders", "deletedOrders", ids);
+    },
+
     // Only the edited fields are written, so the payment and the dates stay as they were.
     async update(id, changes) {
       const mask = EDIT_FIELDS.map((field) => `updateMask.fieldPaths=${field}`).join("&");
@@ -254,10 +290,12 @@ function firestoreStore(cloud) {
 
 // In-memory store for local runs; everything is gone when the server stops.
 function memoryStore() {
-  const orders = [];
+  let orders = [];
+  let last = FIRST_ORDER_NUMBER - 1;
   return {
+    // Numbers carry on after test orders are cleared, as in Firestore.
     async add(order) {
-      const saved = { ...order, number: FIRST_ORDER_NUMBER + orders.length, createdAt: new Date().toISOString() };
+      const saved = { ...order, number: ++last, createdAt: new Date().toISOString() };
       saved.id = String(saved.number);
       orders.unshift(saved);
       return saved;
@@ -285,6 +323,11 @@ function memoryStore() {
     async update(id, changes) {
       const order = orders.find((item) => item.id === id);
       if (order) Object.assign(order, changes);
+    },
+    async archive(ids) {
+      const before = orders.length;
+      orders = orders.filter((item) => !ids.includes(item.id));
+      return before - orders.length;
     },
   };
 }

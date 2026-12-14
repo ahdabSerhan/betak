@@ -138,6 +138,10 @@ footer.site { background: var(--ink); color: #e9dfcf; margin-top: 40px; }
 .foot ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .foot a { text-decoration: none; }
 .foot a:hover { color: #fff; text-decoration: underline; }
+.foot .foot-social { display: flex; flex-wrap: wrap; gap: 10px; margin-block-start: 8px; }
+.foot-social a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 16px; border: 1px solid #e9dfcf; border-radius: 999px; color: #fff; font-weight: 600; }
+.foot-social a:hover { background: #fff; color: var(--ink); text-decoration: none; }
+.foot-social svg { width: 22px; height: 22px; fill: currentColor; flex: none; }
 .legal { border-top: 1px solid #4a382b; padding-block: 14px; font-size: 14px; color: #bfb09b; }
 
 /* Drawer and modal */
@@ -767,6 +771,8 @@ header.site { background: rgba(255, 255, 255, .82); backdrop-filter: blur(14px) 
 /* A selected piece shows its tools: zoom out, zoom in, swap, remove. */
 .scene-piece.selected { z-index: 8; filter: drop-shadow(0 16px 12px rgba(40, 26, 12, .28)) drop-shadow(0 0 14px rgba(184, 134, 43, .95)); }
 .scene-piece.selected .scene-tag { opacity: 0; }
+/* The name and price keep their size too, so a zoomed-in piece is not covered by a giant label. */
+.scene-tag { scale: calc(1 / var(--grow, 1)); transform-origin: bottom center; }
 /* The tools keep their size while the piece under them is zoomed. */
 .scene-tools { position: absolute; bottom: calc(100% + 8px); left: 50%; translate: -50% 0; scale: calc(1 / var(--grow, 1)); transform-origin: bottom center; display: flex; gap: 4px; padding: 5px; border-radius: 999px; background: var(--ink); box-shadow: 0 12px 26px -10px rgba(0, 0, 0, .6); white-space: nowrap; cursor: default; }
 .scene-tools button { min-width: 34px; height: 34px; padding-inline: 12px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, .12); color: #fff; font-size: 14px; font-weight: 600; }
@@ -866,6 +872,7 @@ header.site { background: rgba(255, 255, 255, .82); backdrop-filter: blur(14px) 
 .config-slider input { width: 100%; accent-color: #1f1f1f; }
 .config .chip { border-radius: 4px; border-color: var(--rule); }
 .config .chip[aria-pressed="true"] { background: #1f1f1f; border-color: #1f1f1f; }
+.config-select { padding: 9px 12px; border-color: var(--rule); border-radius: 4px; background: #fff; min-inline-size: 210px; max-inline-size: 100%; }
 .config-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
 .config-cards button { display: grid; gap: 8px; justify-items: center; padding: 16px 10px; border: 1px solid var(--rule); border-radius: 4px; background: #fff; font: inherit; color: inherit; cursor: pointer; transition: border-color .2s, background .2s; }
 .config-cards button:hover { border-color: #8d8a84; }
@@ -881,6 +888,9 @@ header.site { background: rgba(255, 255, 255, .82); backdrop-filter: blur(14px) 
 .fabric-chosen img { width: 56px; height: 42px; object-fit: cover; border-radius: 4px; border: 1px solid var(--rule); }
 .fabric-dialog { --rule: #dedbd5; display: grid; gap: 12px; padding: 22px 20px 0; max-height: calc(100dvh - 32px); overflow-y: auto; }
 .fabric-head h2 { margin: 0; font-size: 24px; }
+/* What the open catalog's fabric is like: its type, feel, care and who it suits. */
+.fabric-about { display: grid; gap: 4px; padding: 12px 14px; background: #f4f1ec; border: 1px solid var(--rule); border-radius: 8px; font-size: 14px; line-height: 1.5; }
+.fabric-about p { margin: 0; }
 .fabric-preview { margin: 0; display: grid; gap: 8px; position: sticky; inset-block-start: 0; z-index: 1; background: var(--surface); padding-block: 4px 8px; }
 .fabric-preview-photo, .fabric-preview img { width: 100%; height: auto; aspect-ratio: auto; max-height: min(260px, 28dvh); object-fit: contain; background: #f4f1ec; border: 1px solid var(--rule); border-radius: 8px; padding: 12px; }
 .fabric-preview figcaption { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
@@ -1053,6 +1063,12 @@ html.a11y-grayscale { filter: grayscale(1); }
 /* Delivery and assembly, paid to the carrier, under the order total. */
 .delivery-note { margin: 0; font-size: 14px; color: var(--muted); }
 .order-saved:empty { display: none; }
+/* Secure payment note at checkout: a padlock, a bold line and a short explanation. */
+.secure-note { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border-radius: 6px; background: #eef5ef; border: 1px solid #b9d6c0; color: #14532d; }
+.secure-note .lock { flex-shrink: 0; margin-block-start: 2px; }
+.secure-note span { display: grid; gap: 2px; }
+.secure-note small { color: var(--ink); font-size: 14px; }
+.secure-line { display: flex; gap: 6px; align-items: center; justify-content: center; margin: 0; font-size: 14px; color: #14532d; font-weight: 600; }
 .drawer button.btn:disabled { opacity: .7; cursor: wait; }
 
 /* The store's orders page */
@@ -1124,8 +1140,6 @@ html.a11y-grayscale { filter: grayscale(1); }
 .head-search-box svg { width: 18px; height: 18px; flex: none; fill: currentColor; opacity: .7; }
 .head-search-box input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font: inherit; font-size: 15px; color: var(--ink); padding: 6px 0; text-overflow: ellipsis; }
 .head-search-box input::-webkit-search-cancel-button { display: none; }
-.search-ai-tag { flex: none; cursor: pointer; font: inherit; border: 1.5px solid transparent; border-radius: 999px; background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(90deg, #4285f4, #9b72cb, #d96570, #e3b85c) border-box; color: var(--ink); font-weight: 700; white-space: nowrap; padding: 5px 12px; font-size: 13px; }
-.search-ai-tag span { color: #9b72cb; }
 /* The search container: it hangs from the header in the middle of the page, light like the rest of the site. */
 .find { position: absolute; z-index: 30; inset-block-start: calc(100% + 10px); left: 50%; translate: -50% 0; width: min(860px, calc(100% - 24px)); display: grid; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 30px 70px -24px rgba(29, 22, 18, .5); overflow: hidden; animation: panel-drop .28s cubic-bezier(.2, .7, .2, 1); }
 .find h3 { font-family: var(--body); font-size: 13px; font-weight: 700; letter-spacing: .04em; color: var(--accent-ink); }
@@ -1139,7 +1153,7 @@ html.a11y-grayscale { filter: grayscale(1); }
 /* The row that sends what was typed to the AI. */
 .find-ask { justify-self: stretch; text-align: start; padding: 11px 16px; border: 1.5px solid transparent; border-radius: 14px; background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(90deg, #4285f4, #9b72cb, #d96570, #e3b85c) border-box; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
 .find-ask:hover { background: linear-gradient(#faf6ef, #faf6ef) padding-box, linear-gradient(90deg, #4285f4, #9b72cb, #d96570, #e3b85c) border-box; }
-.find-ask span, .find-spark { color: #9b72cb; }
+.find-spark { color: #9b72cb; }
 /* The questions and answers: each question a heading, each answer a short reply with its products. */
 .find-thread { display: grid; gap: 14px; padding: 18px 20px; max-height: min(60vh, 560px); overflow-y: auto; }
 .find-question { font-family: var(--display) !important; font-size: 20px !important; letter-spacing: 0 !important; color: var(--ink) !important; padding-block-start: 14px; border-block-start: 1px solid var(--line); }
@@ -1165,6 +1179,19 @@ body:has(.find) .agent-dock { display: none; }
 .dash-ranges { display: inline-flex; justify-self: start; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 999px; background: var(--line); }
 .dash-ranges button { padding: 7px 16px; border: 0; border-radius: 999px; background: none; font: inherit; font-weight: 600; color: var(--ink); cursor: pointer; }
 .dash-ranges button[aria-pressed="true"] { background: var(--ink); color: var(--cream); }
+
+/* Assistant conversations (/admin/conversations): one row per talk, its messages below. */
+.talk-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.talk { border: 1px solid var(--line); border-radius: 14px; background: var(--paper); }
+.talk-head { display: grid; gap: 4px; width: 100%; padding: 12px 16px; border: 0; background: none; font: inherit; color: var(--ink); text-align: start; cursor: pointer; }
+.talk-first { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.talk-meta { font-size: .85rem; }
+.talk-turns { list-style: none; margin: 0; padding: 0 16px 16px; display: grid; gap: 8px; }
+.talk-turn { max-inline-size: 85%; padding: 10px 14px; border-radius: 14px; }
+.talk-turn p { margin: 0; white-space: pre-wrap; }
+.talk-turn.user { justify-self: start; background: var(--line); }
+.talk-turn.assistant { justify-self: end; border: 1px solid var(--line); }
+.talk-products { margin-block-start: 6px !important; font-size: .85rem; }
 .dash-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; margin: 0; }
 .dash-tile, .dash-panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
 .dash-tile { display: grid; gap: 2px; padding: 18px 20px; }
@@ -1404,6 +1431,8 @@ body:has(.find) .agent-dock { display: none; }
 
 /* On phones the header tools never grow wider than the screen, so the page cannot scroll sideways. */
 @media (max-width: 760px) { .tools { max-width: 100%; min-width: 0; } .head-search { min-width: 0; } }
+/* On wide screens the header tools stay on one row: the search box gives up width, the links never wrap under it. */
+@media (min-width: 761px) { .tools { flex: 1 1 auto; flex-wrap: nowrap; justify-content: flex-end; min-width: 0; } .tools > .icon-btn { white-space: nowrap; } }
 
 /* How to pay by card: the method (card or a wallet) and the number of installments. */
 .order-form .pay-how { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); }
@@ -1472,3 +1501,36 @@ body:has(.find) .agent-dock { display: none; }
 .fabric-required:empty { display: none; }
 .fabric-required { margin: 0; font-weight: 600; }
 .line-missing { display: block; font-size: 13px; font-weight: 600; }
+
+/* Year-end sale: the window for new visitors and the discount lines in the cart. */
+.sale-popup { text-align: center; align-items: center; }
+.sale-popup h2 { margin: 0; font-family: var(--display); font-size: clamp(36px, 9vw, 52px); color: var(--sale); line-height: 1.1; }
+.sale-popup p { margin: 0; font-size: 18px; }
+.sale-popup .btn { width: 100%; }
+.sale-badge { background: var(--ink); color: var(--surface); padding: 4px 14px; border-radius: 999px; font-size: 14px; font-weight: 700; }
+.drawer .subtotal { display: flex; justify-content: space-between; font-size: 15px; }
+.drawer .promo-line { display: flex; justify-content: space-between; font-size: 15px; font-weight: 700; color: var(--sale); }
+.promo-hint { margin: 0; font-size: 14px; font-weight: 600; color: var(--sale); }
+.order-discount { display: block; font-size: 13px; color: var(--muted); }
+.sale-terms { font-size: 13px; color: var(--muted); }
+
+/* Deleting test orders: one column per step, and a red button for the delete itself. */
+.order-edit fieldset.clear-step { grid-template-columns: minmax(0, 1fr); justify-items: start; }
+.clear-step label { display: grid; gap: 4px; }
+.clear-step p { margin: 0; }
+.btn.danger { background: #a4161a; border-color: #a4161a; color: #fff; }
+.btn.danger:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* Ready-made carts: the store's page that builds them, and how one shows in the customer's cart. */
+.admin-offers { display: grid; gap: 18px; margin-block-start: 18px; }
+.offer-created { display: grid; gap: 10px; padding: 14px; border: 2px solid var(--whatsapp); border-radius: 8px; background: var(--surface); }
+.offer-created input { font: inherit; padding: 9px 12px; border: 1px solid var(--muted); border-radius: 4px; }
+.offer-add { display: flex; flex-wrap: wrap; align-items: end; gap: 14px; }
+.offer-add input { inline-size: 90px; }
+.offer-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.offer-lines li { display: grid; grid-template-columns: minmax(0, 1fr) 170px auto; gap: 12px; align-items: end; padding-block-end: 10px; border-block-end: 1px solid var(--line); }
+.offer-lines li div, .offer-list li div { display: grid; gap: 2px; }
+.offer-list li { grid-template-columns: minmax(0, 1fr) auto auto; }
+.offer-head { display: grid; gap: 4px; padding: 12px 14px; margin-block-end: 8px; border-radius: 8px; background: var(--paper); border-inline-start: 4px solid var(--accent); }
+.offer-head .link { justify-self: start; }
+@media (max-width: 640px) { .offer-lines li, .offer-list li { grid-template-columns: 1fr; } }

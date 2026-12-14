@@ -638,7 +638,7 @@
   "description": {
    "he": [
     "ספה פינתית בקווים מודרניים, מרופדת בבד איכותי ונעים למגע במגוון צבעים.",
-    "שלדה חזקה ועמידה ומושבים נוחים ומפנקים. ניתן להזמין בכל מידה, בהתאמה אישית."
+    "שלדה חזקה ועמידה ומושבים נוחים ומפנקים. ניתן להזמין בכל מידה שתבחרו."
    ],
    "en": [
     "A corner sofa with modern lines, upholstered in a soft, quality fabric in a range of colours.",
@@ -1130,7 +1130,7 @@
   "description": {
    "he": [
     "ספה פינתית בעיצוב מודרני ונקי, עם מושבים רחבים וכריות גב מפנקות.",
-    "הספה עומדת על בסיס עץ בגוון אגוז. ניתן להזמין במגוון מידות, בהתאמה אישית."
+    "הספה עומדת על בסיס עץ בגוון אגוז. ניתן להזמין במגוון מידות לבחירתכם."
    ],
    "en": [
     "A modern, clean corner sofa with wide seats and plush back cushions.",
@@ -1193,7 +1193,7 @@
   },
   "specs": {
    "he": [
-    "מבחר בדים וצבעים בהתאמה אישית"
+    "מבחר בדים וצבעים לבחירתכם"
    ],
    "en": [
     "A choice of fabrics and colours, made to order"
@@ -1259,7 +1259,7 @@
   "description": {
    "he": [
     "מערכת ישיבה בעיצוב מודרני ונקי: ספה תלת מושבית וספה דו מושבית, בריפוד בד איכותי ונעים למגע.",
-    "מושבים רכים ותומכים ורגליים מעץ מלא בעיצוב ייחודי. ניתן להזמין בכל מידה, בהתאמה אישית."
+    "מושבים רכים ותומכים ורגליים מעץ מלא בעיצוב ייחודי. ניתן להזמין בכל מידה שתבחרו."
    ],
    "en": [
     "A modern, clean seating set: a three-seater and a two-seater, upholstered in a soft, quality fabric.",
@@ -2528,7 +2528,7 @@
   "description": {
    "he": [
     "מיטה זוגית מעוצבת עם מסגרת חזקה ועמידה מעץ מלא.",
-    "ריפוד איכותי לבחירה, וצבע ומידה בהתאמה אישית."
+    "ריפוד איכותי לבחירה, וצבע ומידה לבחירתכם."
    ],
    "en": [
     "A designer double bed with a strong, durable solid wood frame.",
@@ -2553,7 +2553,7 @@
   "description": {
    "he": [
     "מיטה זוגית שכל גוף המיטה בה עשוי עץ מלא.",
-    "מרופדת בבד מיקרופייבר דוחה כתמים שמתנקה בקלות. ניתן לשנות מידות וצבעים בהתאמה אישית."
+    "מרופדת בבד מיקרופייבר דוחה כתמים שמתנקה בקלות. ניתן לשנות מידות וצבעים לפי בחירתכם."
    ],
    "en": [
     "A double bed with a frame made entirely of solid wood.",
@@ -2562,13 +2562,11 @@
   },
   "specs": {
    "he": [
-    "ארגז מצעים בתוספת 699 ₪",
     "מיטה מופרדת (יהודית) עם ארגז מצעים בתוספת 950 ₪",
     "בדים: בד רחיץ, קטיפה או בוקלה, במבחר צבעים",
     "ניתן להזמין במידות וצבעים אחרים"
    ],
    "en": [
-    "Bedding box for an extra 699 ₪",
     "Split (twin-top) version with bedding box for an extra 950 ₪",
     "Fabrics: washable fabric, velvet or bouclé, in a wide choice of colours",
     "Can be ordered in other sizes and colours"
@@ -3472,25 +3470,28 @@
   }
  },
  "2061": {
-  "source": "https://betak.co.il/catalog.asp?page=newshowprod.asp&prodid=2874450",
   "description": {
    "he": [
-    "סט של שני שולחנות סלון בעיצוב מודרני ויוקרתי ובגימור איכותי, עשויים עץ מנגו ופורצלן."
+    "סט של שני שולחנות צד עגולים עשויים אבן טרוורטין טבעית.",
+    "משטח עגול על בסיס של לוחות אבן מצטלבים, בשני גבהים שונים, למראה טבעי וחם שמשתלב ליד הספה או ליד המיטה.",
+    "כל שולחן הוא אבן טבעית, ולכן הגוון והדוגמה משתנים מעט משולחן לשולחן."
    ],
    "en": [
-    "A set of two coffee tables with a modern, luxurious design and a quality finish, made of mango wood and porcelain."
+    "A set of two round side tables made of natural travertine stone.",
+    "A round top on a base of crossed stone slabs, in two different heights, for a warm, natural look beside the sofa or the bed.",
+    "Each table is natural stone, so the shade and veining vary slightly from table to table."
    ]
   },
   "specs": {
    "he": [
-    "קוטר 80, גובה 44 ס\"מ",
-    "קוטר 60, גובה 39 ס\"מ",
-    "חומר: עץ מנגו ופורצלן"
+    "שולחן אחד: קוטר 50, גובה 43 ס\"מ",
+    "שולחן שני: קוטר 40, גובה 50 ס\"מ",
+    "חומר: אבן טרוורטין"
    ],
    "en": [
-    "Ø 80, height 44 cm",
-    "Ø 60, height 39 cm",
-    "Material: mango wood and porcelain"
+    "Table one: Ø 50, height 43 cm",
+    "Table two: Ø 40, height 50 cm",
+    "Material: travertine stone"
    ]
   }
  },
@@ -3576,6 +3577,32 @@
     "Mattress size: 80×190 cm",
     "Pull-out trundle bed",
     "Can be ordered in any size and colour"
+   ]
+  }
+ },
+ "2077": {
+  "description": {
+   "he": [
+    "מיטה זוגית בריפוד דמוי עור בגוון חום קוניאק, עם ראש מיטה גבוה בתפרים מרובעים וכפתורים.",
+    "בתמונות היא עם תוספת ארגז מצעים: הבסיס נפתח בקלות בעזרת רצועת אחיזה ובוכנות הרמה, ומתחתיו מקום אחסון גדול. עומדת על רגלי מתכת שחורות."
+   ],
+   "en": [
+    "A double bed upholstered in cognac-brown faux leather, with a tall headboard in square stitching and buttons.",
+    "Pictured with the bedding box option: the base lifts easily with a pull strap and gas lifts, revealing a large storage space. It stands on black metal legs."
+   ]
+  },
+  "specs": {
+   "he": [
+    "ריפוד: דמוי עור, בגוון חום",
+    "ראש מיטה מרופד בתפרים וכפתורים",
+    "בתמונות: עם ארגז מצעים ובסיס נפתח על בוכנות (בתוספת)",
+    "רגלי מתכת שחורות"
+   ],
+   "en": [
+    "Upholstery: brown faux leather",
+    "Upholstered headboard with stitching and buttons",
+    "Pictured with the bedding box and gas-lift base (optional extra)",
+    "Black metal legs"
    ]
   }
  }

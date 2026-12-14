@@ -4,7 +4,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ACCESSIBILITY, CATEGORIES, PRIVACY, SHIPPING, STORE, TERMS, TEXT, PRODUCTS, TYPE_NAMES, detailsOf, pathOf, productRoute, productsIn, sizeExtraTable } from "../seo-build/entry.js";
+import { ACCESSIBILITY, CATEGORIES, OTTOMAN_PRODUCTS, OTTOMAN_TYPES, PRIVACY, STORAGE_INCLUDED, STORAGE_TYPES, SHIPPING, STORE, TERMS, TEXT, PRODUCTS, TYPE_NAMES, detailsOf, ottomanTable, pathOf, productRoute, productsIn, sizeExtraTable, storageTable } from "../seo-build/entry.js";
 import { BRAND, BRAND_EN, SITEMAP_OPEN, breadcrumbs as crumbs, clip, escapeHtml as escape, headTags, itemList, productData, sitemapEntry } from "../server/seo.mjs";
 
 const SITE_URL = (process.env.SITE_URL ?? "https://betak.co.il").replace(/\/$/, "");
@@ -133,7 +133,7 @@ const pages = [
   writePage({
     route: "home",
     title: HOME_TITLE,
-    description: clip(`${BRAND}: ${CATEGORIES.map((category) => category.he).join(", ")} במחירים משתלמים, ועיצוב חדר בעזרת בינה מלאכותית. ${DELIVERY}`),
+    description: clip(`${BRAND}: ${CATEGORIES.map((category) => category.he).join(", ")} במחירים משתלמים, ועיצוב חדר שלם אונליין. ${DELIVERY}`),
     image: "/img/hero1.webp",
     body: `<h1>${escape(HOME_TITLE)}</h1><ul>${PRODUCTS.filter((product) => product.featured).map(productLine).join("")}</ul>`,
     data: storeData(),
@@ -161,6 +161,10 @@ writeFileSync(join(DIST, "size-prices.json"), JSON.stringify(Object.fromEntries(
   const table = sizeExtraTable(product);
   return table ? [[product.id, table]] : [];
 }))));
+// What an ottoman adds to a sofa; the server adds it by the product's live type (so new sofas get it too) or by id.
+writeFileSync(join(DIST, "ottoman-prices.json"), JSON.stringify({ types: OTTOMAN_TYPES, products: OTTOMAN_PRODUCTS, prices: ottomanTable() }));
+// What a bedding box adds to a bed, by the bed's live type, except the beds built with one.
+writeFileSync(join(DIST, "storage-prices.json"), JSON.stringify({ types: STORAGE_TYPES, included: STORAGE_INCLUDED, prices: storageTable() }));
 // The whole catalog for the server: it puts the store's own changes over it and writes the Google feed
 // and the pages of changed products from it.
 writeFileSync(join(DIST, "catalog.json"), JSON.stringify({

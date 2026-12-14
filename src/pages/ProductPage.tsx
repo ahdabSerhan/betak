@@ -1,5 +1,6 @@
 import { pieceAlone } from "../lib/designer";
 import { trackViewItem } from "../lib/analytics";
+import { countStep } from "../lib/visits";
 import { lazy, Suspense, useState, type PointerEvent, useEffect } from "react";
 import { Configurator, DesignSummary } from "../components/Configurator";
 import { DesignDrawing } from "../components/DesignDrawing";
@@ -8,7 +9,7 @@ import { CATEGORIES, isOnSale, PRODUCTS, productsIn, type Product } from "../dat
 import { detailsOf, POLICIES } from "../data/details";
 import { modelOf } from "../data/models";
 import { GOOGLE_REVIEWS_URL } from "../data/reviewLinks";
-import { MATTRESS_SIZES, fabricText, isMattress, isSofaBed, rulesFor, sizeLabel, type Design, type DesignRules } from "../lib/custom";
+import { MATTRESS_SIZES, fabricText, isMattress, isSofaBed, ottomanExtra, rulesFor, storageExtra, sizeLabel, type Design, type DesignRules } from "../lib/custom";
 import { money, phoneLink, whatsappLink } from "../lib/format";
 import { STORE } from "../data/store";
 import { useShop } from "../state/ShopContext";
@@ -124,6 +125,10 @@ export function ProductPage({ product }: { product: Product }) {
   const design = designOf(product);
   // A larger size than the listed one costs more.
   const extra = extraOf(product);
+  // The part of it that pays for an added ottoman, noted on its own.
+  const ottoman = rules && design ? ottomanExtra(rules, design) : 0;
+  // And the part that pays for a bedding box.
+  const storage = rules && design ? storageExtra(rules, design) : 0;
   const price = priceOf(product);
   const summary = designNote(product);
   const category = CATEGORIES.find((item) => item.id === product.category)!;
@@ -139,7 +144,11 @@ export function ProductPage({ product }: { product: Product }) {
   };
 
   const addAndShowCart = () => {
-    if (missingFabric) return setFabricAsked(fabricAsked + 1);
+    if (missingFabric) {
+      // Counted so the store sees how many visitors meet the fabric requirement.
+      countStep("fabric-missing");
+      return setFabricAsked(fabricAsked + 1);
+    }
     addToCart(product.id, quantity);
     openCart();
   };
@@ -208,7 +217,9 @@ export function ProductPage({ product }: { product: Product }) {
             {product.sku && <span className="muted sku">{t.sku}: {product.sku}</span>}
             <a className="review-link" href={GOOGLE_REVIEWS_URL} target="_blank" rel="noopener">{t.reviewGoogle}</a>
           </div>
-          {extra > 0 && <small className="muted">{t.sizeExtraNote(money(extra))}</small>}
+          {extra - ottoman - storage > 0 && <small className="muted">{t.sizeExtraNote(money(extra - ottoman - storage))}</small>}
+          {ottoman > 0 && <small className="muted">{t.ottomanNote(money(ottoman))}</small>}
+          {storage > 0 && <small className="muted">{t.storageNote(money(storage))}</small>}
 
           {details.paragraphs.length > 0 ? <Description paragraphs={details.paragraphs} key={`${product.id}-${lang}`} /> : <p className="muted">{t.intro}</p>}
 

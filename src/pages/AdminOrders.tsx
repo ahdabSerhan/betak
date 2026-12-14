@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { AdminProducts } from "./AdminProducts";
+import { AdminOffers } from "./AdminOffers";
 import { productById } from "../data/catalog";
 import { STORE } from "../data/store";
 import { money } from "../lib/format";
 import { AdminDashboard } from "./AdminDashboard";
+import { AdminConversations } from "./AdminConversations";
 import { listCheckouts, markHandled, type Checkout } from "../lib/checkouts";
+import { AdminClearTests, ConfirmDelete, type DeleteRequest } from "./AdminClearTests";
 import { listMessages, markMessageRead, type Message } from "../lib/messages";
 import { listVisits, skipOwnVisits, type VisitDay } from "../lib/visits";
 import { addressLine, adminConfig, adminLogin, editOrder, importOrders, listOrders, markRead, type AdminStatus, type Order, type OrderEdit, type OrderLine } from "../lib/orders";
@@ -105,6 +108,7 @@ function PaymentCell({ order }: { order: Order }) {
       {payment && !payment.live && <small> ({a.test})</small>}
       {payment?.payments && Number(payment.payments) > 1 && <small>{a.installments(payment.payments)}</small>}
       {payment?.reference && <small>{a.reference}: <span dir="ltr">{payment.reference}</span></small>}
+      {payment?.error && <small dir="ltr">{payment.error}</small>}
       {payment && payment.status !== "pending" && <small className="muted">{a.payCheck}</small>}
     </div>
   );
@@ -133,7 +137,7 @@ function OrderLines({ lines }: { lines: Omit<OrderLine, "size">[] }) {
   );
 }
 
-function OrderRow({ order, onRead, onEdit, onView }: { order: Order; onRead: (order: Order, read: boolean) => void; onEdit: (order: Order) => void; onView: (order: Order) => void }) {
+function OrderRow({ order, onRead, onEdit, onView, onDelete }: { order: Order; onRead: (order: Order, read: boolean) => void; onEdit: (order: Order) => void; onView: (order: Order) => void; onDelete: (order: Order) => void }) {
   const { t, lang } = useShop();
   const a = t.admin;
   return (
@@ -158,10 +162,13 @@ function OrderRow({ order, onRead, onEdit, onView }: { order: Order; onRead: (or
       </td>
       <td>
         <span className="price">{money(order.total)}</span>
+        {/* The sale discount is already taken off the total above. */}
+        {order.discount ? <small className="order-discount">{a.edit.discountTaken(money(order.discount))}</small> : null}
         <PaymentCell order={order} />
         <div className="order-actions">
           <button type="button" className="btn small" onClick={() => onView(order)}>{a.sheet.open}</button>
           <button type="button" className="btn ghost small" onClick={() => onEdit(order)}>{a.edit.open}</button>
+          <button type="button" className="btn ghost small" onClick={() => onDelete(order)} aria-label={a.remove.orderLabel(order.number)}>{a.remove.open}</button>
         </div>
       </td>
     </tr>
@@ -288,7 +295,7 @@ function trackedOf(checkouts: Checkout[], orders: Order[]): Tracked[] {
   return [...sent, ...drafts].sort((a, b) => b.time.localeCompare(a.time));
 }
 
-function TrackedRow({ item, onHandled }: { item: Tracked; onHandled: (item: Tracked, handled: boolean) => void }) {
+function TrackedRow({ item, onHandled, onDelete }: { item: Tracked; onHandled: (item: Tracked, handled: boolean) => void; onDelete: (item: Tracked) => void }) {
   const { t, lang } = useShop();
   const a = t.admin;
   const when = (time: string) => new Date(time).toLocaleString(lang === "he" ? "he-IL" : "en-GB", { dateStyle: "short", timeStyle: "short" });
@@ -315,7 +322,12 @@ function TrackedRow({ item, onHandled }: { item: Tracked; onHandled: (item: Trac
       <td>
         <OrderLines lines={item.lines} />
       </td>
-      <td><span className="price">{money(item.total)}</span></td>
+      <td>
+        <span className="price">{money(item.total)}</span>
+        <div className="order-actions">
+          <button type="button" className="btn ghost small" onClick={() => onDelete(item)} aria-label={a.remove.itemLabel(item.name || item.phone || item.email)}>{a.remove.open}</button>
+        </div>
+      </td>
     </tr>
   );
 }
@@ -323,7 +335,7 @@ function TrackedRow({ item, onHandled }: { item: Tracked; onHandled: (item: Trac
 type Show = "all" | "open" | "done";
 
 // The tracking page: every order the customers made and every one they started and did not finish.
-function TrackingPanel({ status, items, onHandled, onRefresh }: { status: string; items: Tracked[]; onHandled: (item: Tracked, handled: boolean) => void; onRefresh: () => void }) {
+function TrackingPanel({ status, items, onHandled, onDelete, onRefresh }: { status: string; items: Tracked[]; onHandled: (item: Tracked, handled: boolean) => void; onDelete: (item: Tracked) => void; onRefresh: () => void }) {
   const a = useShop().t.admin;
   const [show, setShow] = useState<Show>("all");
   const [notHandledOnly, setNotHandledOnly] = useState(false);
@@ -373,7 +385,7 @@ function TrackingPanel({ status, items, onHandled, onRefresh }: { status: string
               <tr><th scope="col">{a.handled}</th><th scope="col">{a.stage}</th><th scope="col">{a.lastActivity}</th><th scope="col">{a.customer}</th><th scope="col">{a.contact}</th><th scope="col">{a.items}</th><th scope="col">{a.total}</th></tr>
             </thead>
             <tbody>
-              {shown.map((item) => <TrackedRow item={item} onHandled={onHandled} key={item.key} />)}
+              {shown.map((item) => <TrackedRow item={item} onHandled={onHandled} onDelete={onDelete} key={item.key} />)}
             </tbody>
           </table>
         </div>
@@ -384,7 +396,7 @@ function TrackingPanel({ status, items, onHandled, onRefresh }: { status: string
 
 // The store's private pages: /admin/orders (orders and messages) and /admin/checkouts (order tracking).
 // Only the Google accounts in ADMIN_EMAILS see anything; the sign-in is shared by both pages.
-type AdminPage = "dashboard" | "orders" | "checkouts" | "products";
+type AdminPage = "dashboard" | "orders" | "checkouts" | "products" | "offers" | "conversations";
 
 // Sign-in with the store's username and password, for when Google sign-in is not used.
 function PasswordForm({ onSignIn }: { onSignIn: (token: string) => void }) {
@@ -431,6 +443,8 @@ export function AdminOrders({ page = "orders" }: { page?: AdminPage }) {
   const [passwordLogin, setPasswordLogin] = useState(false);
   const [editing, setEditing] = useState<Order | null>(null);
   const [viewing, setViewing] = useState<Order | null>(null);
+  const [clearing, setClearing] = useState(false);
+  const [deleting, setDeleting] = useState<DeleteRequest | null>(null);
   const [importNote, setImportNote] = useState("");
   const [visits, setVisits] = useState<VisitDay[]>([]);
   const importRef = useRef<HTMLInputElement>(null);
@@ -523,6 +537,21 @@ export function AdminOrders({ page = "orders" }: { page?: AdminPage }) {
     if (!(await markHandled(token, id, handled))) loadCheckouts();
   };
 
+  // Deleting an order also deletes the checkout it came from, so it does not come back as unfinished.
+  const onDeleteOrder = (order: Order) => setDeleting({
+    title: a.sheet.title(order.number),
+    orders: [order.id],
+    checkouts: checkouts.filter((draft) => draft.orderNumber === order.number).map((draft) => draft.id),
+  });
+
+  // Takes the deleted rows off the page at once, then reloads both lists.
+  const onDeleted = (request: DeleteRequest) => {
+    setOrders((current) => current.filter((order) => !request.orders.includes(order.id)));
+    setCheckouts((current) => current.filter((draft) => !request.checkouts.includes(draft.id)));
+    load();
+    loadCheckouts();
+  };
+
   const onRead = async (order: Order, read: boolean) => {
     setOrders((current) => current.map((item) => (item.id === order.id ? { ...item, read } : item)));
     if (!(await markRead(token, order.id, read))) load();
@@ -558,13 +587,15 @@ export function AdminOrders({ page = "orders" }: { page?: AdminPage }) {
   return (
     <section className="wrap admin-orders">
       <header className="admin-head">
-        <h1>{page === "products" ? a.products.title : page === "checkouts" ? a.trackTitle : page === "dashboard" ? a.dashTitle : a.title}</h1>
+        <h1>{page === "conversations" ? a.conversations.title : page === "products" ? a.products.title : page === "offers" ? a.offers.title : page === "checkouts" ? a.trackTitle : page === "dashboard" ? a.dashTitle : a.title}</h1>
         {token && (
           <div className="admin-head-actions">
             <a className="btn ghost small" href="/admin" aria-current={page === "dashboard" ? "page" : undefined}>{a.dashTitle}</a>
             <a className="btn ghost small" href="/admin/orders" aria-current={page === "orders" ? "page" : undefined}>{a.title}</a>
             <a className="btn ghost small" href="/admin/checkouts" aria-current={page === "checkouts" ? "page" : undefined}>{a.trackTitle}</a>
+            <a className="btn ghost small" href="/admin/conversations" aria-current={page === "conversations" ? "page" : undefined}>{a.conversations.title}</a>
             <a className="btn ghost small" href="/admin/products" aria-current={page === "products" ? "page" : undefined}>{a.products.title}</a>
+            <a className="btn ghost small" href="/admin/offers" aria-current={page === "offers" ? "page" : undefined}>{a.offers.title}</a>
             <button className="btn ghost small" onClick={signOut}>{a.signOut}</button>
           </div>
         )}
@@ -583,7 +614,11 @@ export function AdminOrders({ page = "orders" }: { page?: AdminPage }) {
 
       {token && page === "products" && <AdminProducts token={token} />}
 
-      {token && page === "checkouts" && <TrackingPanel status={trackedStatus} items={tracked} onHandled={onHandled} onRefresh={() => { load(); loadCheckouts(); }} />}
+      {token && page === "offers" && <AdminOffers token={token} />}
+
+      {token && page === "conversations" && <AdminConversations token={token} />}
+
+      {token && page === "checkouts" && <TrackingPanel status={trackedStatus} items={tracked} onHandled={onHandled} onDelete={(item) => (item.order ? onDeleteOrder(item.order) : item.draft && setDeleting({ title: item.name || item.phone || item.email, orders: [], checkouts: [item.draft.id] }))} onRefresh={() => { load(); loadCheckouts(); }} />}
 
       {token && page === "orders" && (
         <div className="admin-tabs">
@@ -595,6 +630,8 @@ export function AdminOrders({ page = "orders" }: { page?: AdminPage }) {
       )}
 
       {viewing && <AdminOrderSheet order={viewing} token={token} onClose={() => setViewing(null)} />}
+      {clearing && <AdminClearTests token={token} orders={orders} checkouts={checkouts} onBackup={(tests) => exportCsv(tests, headings, a, t.checkout)} onDone={() => { load(); loadCheckouts(); }} onClose={() => setClearing(false)} />}
+      {deleting && <ConfirmDelete token={token} request={deleting} onDeleted={() => onDeleted(deleting)} onClose={() => setDeleting(null)} />}
       {editing && <AdminOrderEdit order={editing} onSave={(edit) => onSaveEdit(editing, edit)} onClose={() => setEditing(null)} />}
 
       {token && page === "orders" && view === "messages" && <MessagesPanel status={messagesStatus} messages={messages} onRead={onMessageRead} onRefresh={loadMessages} />}
@@ -611,6 +648,7 @@ export function AdminOrders({ page = "orders" }: { page?: AdminPage }) {
             <button className="btn small" onClick={() => exportCsv(shown, headings, a, t.checkout)} disabled={shown.length === 0}>{a.export}</button>
             <button className="btn ghost small" onClick={() => importRef.current?.click()}>{a.importOld}</button>
             <input ref={importRef} type="file" accept=".xls,.html" hidden onChange={(event) => onImport(event.target.files?.[0])} />
+            <button className="btn ghost small" onClick={() => setClearing(true)} disabled={status !== "ok" || checkoutsStatus !== "ok"}>{a.clear.open}</button>
           </div>
           {importNote && <p role="status" className="muted">{importNote}</p>}
           <p role="status" className="muted">
@@ -624,7 +662,7 @@ export function AdminOrders({ page = "orders" }: { page?: AdminPage }) {
                   <tr><th scope="col">{a.read}</th><th scope="col">{a.number}</th><th scope="col">{a.date}</th><th scope="col">{a.customer}</th><th scope="col">{a.contact}</th><th scope="col">{a.items}</th><th scope="col">{a.total} / {a.payment}</th></tr>
                 </thead>
                 <tbody>
-                  {shown.map((order) => <OrderRow order={order} onRead={onRead} onEdit={setEditing} onView={setViewing} key={order.id} />)}
+                  {shown.map((order) => <OrderRow order={order} onRead={onRead} onEdit={setEditing} onView={setViewing} onDelete={(order) => onDeleteOrder(order)} key={order.id} />)}
                 </tbody>
               </table>
             </div>
