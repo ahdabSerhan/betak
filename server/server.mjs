@@ -27,6 +27,8 @@ import * as upay from "./upay.mjs";
 const PORT = Number(process.env.PORT ?? 8080);
 const MODEL = process.env.GEMINI_MODEL ?? "gemini-3.8-flash";
 const LOCATION = process.env.VERTEX_LOCATION ?? "global";
+// The store's Meta (Facebook) pixel, public by nature; META_PIXEL_ID on the server overrides it.
+const META_PIXEL_ID = "692722239137932";
 const SITE_ROOT = resolve(fileURLToPath(new URL("../dist", import.meta.url)));
 const METADATA_URL = "http://metadata.google.internal/computeMetadata/v1";
 const MAX_BODY_BYTES = 200_000;
@@ -788,7 +790,7 @@ createServer((request, response) => {
     return sendJson(response, 200, {
       analyticsId: process.env.GA_MEASUREMENT_ID ?? "",
       gtmId: process.env.GTM_CONTAINER_ID ?? "",
-      metaPixelId: process.env.META_PIXEL_ID ?? "",
+      metaPixelId: process.env.META_PIXEL_ID ?? META_PIXEL_ID,
     });
   }
   // The back office reads the site's numbers here; only a caller with the data key gets an answer.
