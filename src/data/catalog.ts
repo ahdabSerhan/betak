@@ -73,8 +73,8 @@ const ROWS: Record<CategoryId, Row[]> = {
     [1881, "three", "קולודיה", "Colodia", 3990, 0, "sh00123"], [1876, "corner", "ברלין", "Berlin", 4180, 0, "sh32546"],
     [1870, "lounge", "סמאתרה", "Samatra", 4400, 3890, "sh56778", 1], [2065, "corner", "ביג מאמא", "Big Mama", 3880, 0, "sh46213"],
     [1884, "corner", "רונס", "Rones", 3990, 0, "sh3458"], [1887, "corner", "ווסטון", "Weston", 3990, 0, "sh67521", 1],
-    // Owner's photo shows it with a chaise; sold as a straight 3-seater: 3,250, so with the 90x70 ottoman the year-end discount (250) lands on 3,800 (Dec 2026).
-    [2080, "three", "מרינה", "Marina", 3250],
+    // Owner's photo shows it with a chaise; sold as a straight 3-seater: 3,500, so with the 90x70 ottoman (4,300) the year-end discount (500 from 4,000) lands on 3,800 (Dec 2026).
+    [2080, "three", "מרינה", "Marina", 3500],
     [1890, "three", "מאריסה", "Marisa", 3990, 0, "sh7346"], [1789, "sofaotto", "בולו", "Bolo", 2890, 0, "sh5674", 1],
     [1674, "sofa", "לוקס", "Lux", 4290, 0, "sh7395"], [1893, "lounge", "מנסטון", "Manston", 4200, 0, "", 1],
     [1895, "corner", "תוליפ", "Tulip", 4490, 0, "sh67021"], [1900, "corner", "אדריאן", "Adrian", 3970, 0, "sh51132"],
