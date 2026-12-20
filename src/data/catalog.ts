@@ -73,8 +73,6 @@ const ROWS: Record<CategoryId, Row[]> = {
     [1881, "three", "קולודיה", "Colodia", 3990, 0, "sh00123"], [1876, "corner", "ברלין", "Berlin", 4180, 0, "sh32546"],
     [1870, "lounge", "סמאתרה", "Samatra", 4400, 3890, "sh56778", 1], [2065, "corner", "ביג מאמא", "Big Mama", 3880, 0, "sh46213"],
     [1884, "corner", "רונס", "Rones", 3990, 0, "sh3458"], [1887, "corner", "ווסטון", "Weston", 3990, 0, "sh67521", 1],
-    // Temporary: made for one customer's order (Dec 2026); remove once the order is in.
-    [2079, "corner", "מרווה", "Marva", 4490],
     [1890, "three", "מאריסה", "Marisa", 3990, 0, "sh7346"], [1789, "sofaotto", "בולו", "Bolo", 2890, 0, "sh5674", 1],
     [1674, "sofa", "לוקס", "Lux", 4290, 0, "sh7395"], [1893, "lounge", "מנסטון", "Manston", 4200, 0, "", 1],
     [1895, "corner", "תוליפ", "Tulip", 4490, 0, "sh67021"], [1900, "corner", "אדריאן", "Adrian", 3970, 0, "sh51132"],
