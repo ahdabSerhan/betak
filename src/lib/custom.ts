@@ -120,7 +120,7 @@ export const OTTOMAN_TYPES: ProductType[] = ["three", "sofaotto"];
 export const OTTOMAN_PRODUCTS = [1865, 1870, 1893];
 export const OTTOMAN_SIZES: SizeOption[] = [
   { size: "50x50", extra: 600 }, { size: "60x60", extra: 600 }, { size: "70x70", extra: 800 }, { size: "80x80", extra: 800 },
-  { size: "90x90", extra: 800 }, { size: "100x60", extra: 800 }, { size: "100x70", extra: 800 }, { size: "100x80", extra: 800 },
+  { size: "90x70", extra: 800 }, { size: "90x90", extra: 800 }, { size: "100x60", extra: 800 }, { size: "100x70", extra: 800 }, { size: "100x80", extra: 800 },
   { size: "100x90", extra: 800 }, { size: "100x100", extra: 800 },
 ];
 // What each ottoman choice adds, for the server ("" is no ottoman).
