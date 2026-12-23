@@ -77,3 +77,11 @@ export const sitemapEntry = (url, photos = []) =>
   `  <url><loc>${url}</loc>${photos.map((photo) => `<image:image><image:loc>${escapeHtml(photo)}</image:loc></image:image>`).join("")}</url>`;
 
 export const SITEMAP_OPEN = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">`;
+
+// A category's own text and common questions (src/data/categoryText.ts), as page content for search engines.
+export function aboutCategory(about) {
+  if (!about) return "";
+  const paragraphs = about.paragraphs.map((text) => `<p>${escapeHtml(text)}</p>`).join("");
+  const faq = about.faq.map(([question, answer]) => `<dt>${escapeHtml(question)}</dt><dd>${escapeHtml(answer)}</dd>`).join("");
+  return `<h2>${escapeHtml(about.title)}</h2>${paragraphs}<h2>שאלות נפוצות</h2><dl>${faq}</dl>`;
+}

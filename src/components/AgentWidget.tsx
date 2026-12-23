@@ -12,6 +12,7 @@ import { PhotoButton } from "./PhotoButton";
 import { productHref } from "../lib/routes";
 import { usePersistentState } from "../hooks/usePersistentState";
 import { canListen, canSpeak, listen, speak, stopSpeaking } from "../lib/voice";
+import { thumb } from "../lib/thumb";
 
 const DEFAULT_BUDGET = 9000;
 const DEFAULT_ROOM = { wall: 4.5, depth: 3.8 };
@@ -38,7 +39,7 @@ function Suggestions({ pieces }: { pieces: Piece[] }) {
     <div className="agent-cards">
       {pieces.map(({ product, quantity }) => (
         <a className="agent-card" href={productHref(product)} key={product.id}>
-          <img src={product.image} alt="" />
+          <img src={thumb(product.image)} alt="" />
           <span>{nameOf(product)}{quantitySuffix(quantity)}</span>
           <b className="price">{money(product.price * quantity)}</b>
         </a>

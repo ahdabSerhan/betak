@@ -5,6 +5,7 @@ import { money } from "../lib/format";
 import { useShop } from "../state/ShopContext";
 import { QuickView } from "./QuickView";
 import { productHref } from "../lib/routes";
+import { thumb } from "../lib/thumb";
 
 export const discountPercent = (product: Product) => Math.round((1 - product.price / product.listPrice) * 100);
 
@@ -33,7 +34,7 @@ export function ProductCard({ product }: { product: Product }) {
         {saved ? "♥" : "♡"}
       </button>
       <a className="shot tilt" href={productHref(product)} {...tilt}>
-        <img src={product.image} alt={nameOf(product)} loading="lazy" />
+        <img src={thumb(product.image)} alt={nameOf(product)} loading="lazy" />
       </a>
       <button className="quick-btn" onClick={() => setQuickViewOpen(true)}>{t.quick}</button>
       <button className="add" onClick={addAndShowCart} aria-label={`${t.add}: ${nameOf(product)}`}>+</button>

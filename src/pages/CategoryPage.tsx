@@ -3,6 +3,7 @@ import { CategoryTiles } from "../components/CategoryTiles";
 import { ProductCard } from "../components/ProductCard";
 import { Reveal } from "../components/Reveal";
 import { CATEGORIES, isOnSale, productsIn, type Category, type Product } from "../data/catalog";
+import { categoryText } from "../data/categoryText";
 import { money, whatsappLink } from "../lib/format";
 import { useShop } from "../state/ShopContext";
 import { href } from "../lib/routes";
@@ -60,6 +61,7 @@ export function CategoryPage({ category }: { category: Category }) {
   }, [all, show, range, sort, lang, nameOf]);
 
   const visible = matching.slice(0, limit);
+  const about = categoryText(category.id, lang);
   const showLabels: Record<ShowKey, string> = { all: t.all, sale: t.onSale, featured: t.featuredOnly };
   const showOptions = (Object.keys(SHOW_FILTERS) as ShowKey[]).filter((key) => all.some(SHOW_FILTERS[key]));
   const rangeOptions = PRICE_RANGES.map((_, index) => index).filter((index) => all.some((product) => inRange(product, index)));
@@ -128,6 +130,26 @@ export function CategoryPage({ category }: { category: Category }) {
           <span className="muted">{t.showing(visible.length, matching.length)}</span>
           <button className="btn ghost" onClick={() => setLimit(limit + PAGE_SIZE)}>{t.moreModels}</button>
         </div>
+      )}
+
+      {about && (
+        <section className="block cat-about">
+          <div className="stack">
+            <h2>{about.title}</h2>
+            {about.paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
+          </div>
+          <div className="stack">
+            <h2>{t.faqTitle}</h2>
+            <dl className="faq">
+              {about.faq.map(([question, answer]) => (
+                <Fragment key={question}>
+                  <dt>{question}</dt>
+                  <dd>{answer}</dd>
+                </Fragment>
+              ))}
+            </dl>
+          </div>
+        </section>
       )}
 
       <section className="block">

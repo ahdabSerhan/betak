@@ -21,7 +21,7 @@ import * as dataApi from "./data-api.mjs";
 import * as invoice4u from "./invoice4u.mjs";
 import { cleanDraft, cleanNotes, MAX_DRAFT_PHOTOS, writerPrompt } from "./product-writer.mjs";
 import { shoppingFeed } from "./shopping-feed.mjs";
-import { BRAND, breadcrumbs, clip, escapeHtml, headTags, itemList, productData, sitemapEntry } from "./seo.mjs";
+import { BRAND, aboutCategory, breadcrumbs, clip, escapeHtml, headTags, itemList, productData, sitemapEntry } from "./seo.mjs";
 import * as upay from "./upay.mjs";
 
 const PORT = Number(process.env.PORT ?? 8080);
@@ -278,7 +278,7 @@ function categoryPage(category, products) {
     ],
   });
   const list = products.map((product) => `<li><a href="${product.path}">${escapeHtml(product.name.he)}</a> – ${product.price.toLocaleString("en-US")} ₪</li>`).join("");
-  return onTemplate(head, `<h1>${escapeHtml(category.h1)}</h1><ul>${list}</ul>`);
+  return onTemplate(head, `<h1>${escapeHtml(category.h1)}</h1><ul>${list}</ul>${aboutCategory(category.about)}`);
 }
 
 let packed = { readAt: -1, body: Buffer.alloc(0) };
@@ -745,6 +745,8 @@ function serveFile(urlPath, request, response) {
   const isFile = (path) => existsSync(path) && statSync(path).isFile();
   // A page is a folder with its own pre-built index.html (/sofas → dist/sofas/index.html).
   const file = !inside ? null : isFile(requested) ? requested : isFile(join(requested, "index.html")) ? join(requested, "index.html") : null;
+  // A card-size photo that was not made (a photo added after the build) falls back to the full photo.
+  if (!file && urlPath.startsWith("/img/t/")) return serveFile(urlPath.replace("/img/t/", "/img/"), request, response);
 
   if (!file) {
     if (extname(urlPath)) return sendJson(response, 404, { error: "Not found" });
