@@ -7,6 +7,7 @@ import { calm } from "../lib/motion";
 import { productHref } from "../lib/routes";
 import { useShop } from "../state/ShopContext";
 import { discountPercent } from "./ProductCard";
+import { thumb } from "../lib/thumb";
 
 // How many products one ring holds; more would make the cards too narrow to read.
 const PER_RING = 12;
@@ -192,8 +193,8 @@ export function HeroRing() {
       onFocus={() => { spin.current.held = true; }}
       onBlur={() => { spin.current.held = false; }}
     >
-      <img className="ring-backdrop" src={backdrop.under} alt="" />
-      <img className="ring-backdrop over" key={backdrop.over} src={backdrop.over} alt="" />
+      <img className="ring-backdrop" src={thumb(backdrop.under)} alt="" />
+      <img className="ring-backdrop over" key={backdrop.over} src={thumb(backdrop.over)} alt="" />
       <div className="ring-copy">
         <h1>{t.ringTitle} <em>{t.ringAccent}</em></h1>
         <p>{t.ringHint}</p>
@@ -217,7 +218,7 @@ export function HeroRing() {
               aria-current={index === front}
             >
               {/* The photo's alt text names the button, together with the discount when there is one. */}
-              <img src={product.image} alt={nameOf(product)} draggable={false} />
+              <img src={thumb(product.image)} alt={nameOf(product)} draggable={false} />
               {isOnSale(product) && <span className="ring-sale">-{discountPercent(product)}%</span>}
             </button>
           ))}

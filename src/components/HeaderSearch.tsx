@@ -8,6 +8,7 @@ import { href, productHref } from "../lib/routes";
 import { canListen, listen } from "../lib/voice";
 import { useShop, type AgentTurn } from "../state/ShopContext";
 import { pageLabel } from "./AgentWidget";
+import { thumb } from "../lib/thumb";
 
 // The room the AI assumes when the visitor gives no measurements or budget.
 const DEFAULT_CONTEXT = { budget: 9000, dimensions: { wall: 4.5, depth: 3.8 } };
@@ -31,7 +32,7 @@ function ProductTile({ product, onPick }: { product: Product; onPick: () => void
   const { nameOf } = useShop();
   return (
     <a className="find-tile" href={productHref(product)} onClick={onPick}>
-      <img src={product.image} alt="" loading="lazy" />
+      <img src={thumb(product.image)} alt="" loading="lazy" />
       <span>{nameOf(product)}</span>
       <b className="price">{money(product.price)}{isOnSale(product) && <s>{money(product.listPrice)}</s>}</b>
     </a>

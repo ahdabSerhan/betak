@@ -108,6 +108,10 @@ select { font: inherit; padding: 7px 10px; border: 1px solid var(--line); backgr
 .guide { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
 .guide div { border-top: 2px solid var(--ink); padding-top: 12px; }
 .guide b { font-family: var(--display); font-size: 19px; display: block; }
+/* Category page: what the category is and common questions, side by side on wide screens */
+.cat-about { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 32px; }
+.faq dt { font-weight: 700; margin-block-start: 14px; }
+.faq dd { margin: 4px 0 0; color: var(--muted); }
 .empty { padding: 48px 0; text-align: center; color: var(--muted); }
 
 /* Text pages */

@@ -11,6 +11,7 @@ import { alternatives, BUDGETS, buildRoom, candidates, complements, ROOM_KEYS, r
 import { areaOf, checkFit, DEPTH_RANGE, footprint, layout, mainPiece, sizeOf, SOFA_WIDTH_RANGE, WALL_RANGE, type RoomDimensions } from "../lib/measure";
 import { money, quantitySuffix, whatsappLink } from "../lib/format";
 import { useShop } from "../state/ShopContext";
+import { thumb } from "../lib/thumb";
 
 type Choice = "room" | "measure" | "budget" | "style";
 
@@ -55,7 +56,7 @@ function SwapDialog({ piece, taste, canRemove, onPick, onRemove, onClose }: {
         <div className="swap-list">
           {alternatives(piece, taste).map((product) => (
             <button className="swap-item" onClick={() => onPick(product)} key={product.id}>
-              <img src={product.image} alt="" />
+              <img src={thumb(product.image)} alt="" />
               <span>{nameOf(product)}</span>
               <b className="price">{money(product.price * piece.quantity)}</b>
             </button>
@@ -89,7 +90,7 @@ function AddDialog({ inRoom, onPick, onClose }: { inRoom: Piece[]; onPick: (prod
           {products.length === 0 && <p className="muted">{t.nothingToAdd}</p>}
           {products.map((product) => (
             <button className="swap-item" onClick={() => onPick(product)} key={product.id}>
-              <img src={product.image} alt="" />
+              <img src={thumb(product.image)} alt="" />
               <span>{nameOf(product)}</span>
               <b className="price">{money(product.price)}</b>
             </button>
@@ -223,7 +224,7 @@ export function Designer() {
         <div className="studio-styles">
           {styles.map((product) => (
             <button aria-pressed={liked.includes(product)} onClick={() => toggleLiked(product)} key={product.id}>
-              <img src={product.image} alt="" loading="lazy" />
+              <img src={thumb(product.image)} alt="" loading="lazy" />
               <span>{nameOf(product)}</span>
               <i aria-hidden="true">♥</i>
             </button>
@@ -265,7 +266,7 @@ export function Designer() {
               <div className="match-rail">
                 {matching.map((product) => (
                   <button className="match-card" onClick={() => tryPiece(product)} title={t.tryInRoom} key={product.id}>
-                    <img src={product.image} alt="" loading="lazy" />
+                    <img src={thumb(product.image)} alt="" loading="lazy" />
                     <span>{nameOf(product)}</span>
                     <b className="price">{money(product.price)}</b>
                   </button>

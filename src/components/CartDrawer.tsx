@@ -12,6 +12,7 @@ import type { OfferLine } from "../lib/offers";
 import { useShop, type CartLine } from "../state/ShopContext";
 import { nextTier, promoDiscount } from "../../server/promo.mjs";
 import { PaymentDialog } from "./PaymentDialog";
+import { thumb } from "../lib/thumb";
 
 function CartRow({ line }: { line: CartLine }) {
   const { t, nameOf, addToCart, designNote, needsFabric, priceOf, closeCart } = useShop();
@@ -19,7 +20,7 @@ function CartRow({ line }: { line: CartLine }) {
 
   return (
     <div className="line">
-      <img src={product.image} alt="" />
+      <img src={thumb(product.image)} alt="" />
       <div>
         <b>{nameOf(product)}</b>
         {designNote(product) && <small className="line-design">{designNote(product)}</small>}
@@ -46,7 +47,7 @@ function OfferRow({ line }: { line: OfferLine }) {
   const design = lang === "en" && line.designEn ? line.designEn : line.design;
   return (
     <div className="line">
-      {product ? <img src={product.image} alt="" /> : <span />}
+      {product ? <img src={thumb(product.image)} alt="" /> : <span />}
       <div>
         <b>{name}</b>
         {design && <small className="line-design">{design}</small>}

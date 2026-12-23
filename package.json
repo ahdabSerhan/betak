@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && vite build --ssr src/seo/entry.ts --outDir seo-build && node scripts/prerender.mjs",
+    "build": "tsc --noEmit && vite build && vite build --ssr src/seo/entry.ts --outDir seo-build && node scripts/prerender.mjs && node scripts/thumbnails.mjs",
     "preview": "vite preview",
     "start": "node server/server.mjs",
     "build:preview": "SITE_BASE=./ vite build",
@@ -26,6 +26,7 @@
     "@vitejs/plugin-react": "^6.3.0",
     "axe-core": "4.14.1",
     "playwright": "1.63.0",
+    "sharp": "^0.35.6",
     "typescript": "^7.0.2",
     "vite": "^8.3.8"
   }

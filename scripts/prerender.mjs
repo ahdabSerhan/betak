@@ -4,8 +4,8 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ACCESSIBILITY, CATEGORIES, OTTOMAN_PRODUCTS, OTTOMAN_TYPES, PRIVACY, STORAGE_INCLUDED, STORAGE_TYPES, SHIPPING, STORE, TERMS, TEXT, PRODUCTS, TYPE_NAMES, detailsOf, ottomanTable, pathOf, productRoute, productsIn, sizeExtraTable, storageTable } from "../seo-build/entry.js";
-import { BRAND, BRAND_EN, SITEMAP_OPEN, breadcrumbs as crumbs, clip, escapeHtml as escape, headTags, itemList, productData, sitemapEntry } from "../server/seo.mjs";
+import { ACCESSIBILITY, CATEGORIES, OTTOMAN_PRODUCTS, OTTOMAN_TYPES, PRIVACY, STORAGE_INCLUDED, STORAGE_TYPES, SHIPPING, STORE, TERMS, TEXT, PRODUCTS, TYPE_NAMES, categoryText, detailsOf, ottomanTable, pathOf, productRoute, productsIn, sizeExtraTable, storageTable } from "../seo-build/entry.js";
+import { BRAND, BRAND_EN, SITEMAP_OPEN, aboutCategory, breadcrumbs as crumbs, clip, escapeHtml as escape, headTags, itemList, productData, sitemapEntry } from "../server/seo.mjs";
 
 const SITE_URL = (process.env.SITE_URL ?? "https://betak.co.il").replace(/\/$/, "");
 const DIST = join(dirname(fileURLToPath(import.meta.url)), "../dist");
@@ -81,7 +81,7 @@ function categoryPage(category) {
     title: `${category.h1.he} | ${BRAND}`,
     description: clip(`${category.h1.he} מבית ${BRAND}: ${products.length} דגמים, החל מ-${shekels(cheapest)}. ${DELIVERY}`),
     image: products[0]?.image,
-    body: `<h1>${escape(category.h1.he)}</h1><ul>${products.map(productLine).join("")}</ul>`,
+    body: `<h1>${escape(category.h1.he)}</h1><ul>${products.map(productLine).join("")}</ul>${aboutCategory(categoryText(category.id, "he"))}`,
     data: [breadcrumbs([["home", BRAND], [category.id, category.he]]), itemList(products.map((product) => absolute(pathOf(productRoute(product)))))],
   });
 }
@@ -168,7 +168,7 @@ writeFileSync(join(DIST, "storage-prices.json"), JSON.stringify({ types: STORAGE
 // The whole catalog for the server: it puts the store's own changes over it and writes the Google feed
 // and the pages of changed products from it.
 writeFileSync(join(DIST, "catalog.json"), JSON.stringify({
-  categories: CATEGORIES.map(({ id, he, en, h1 }) => ({ id, he, en, h1: h1.he })),
+  categories: CATEGORIES.map(({ id, he, en, h1 }) => ({ id, he, en, h1: h1.he, about: categoryText(id, "he") ?? null })),
   types: TYPE_NAMES,
   products: PRODUCTS.map((product) => {
     const he = detailsOf(product, "he");

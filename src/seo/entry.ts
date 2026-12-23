@@ -9,3 +9,4 @@ export { SHIPPING } from "../data/shipping";
 export { TERMS } from "../data/terms";
 export { STORE } from "../data/store";
 export { TEXT } from "../i18n/text";
+export { categoryText } from "../data/categoryText";
