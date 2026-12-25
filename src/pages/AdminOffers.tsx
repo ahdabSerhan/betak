@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Configurator } from "../components/Configurator";
 import { CATEGORIES, productById, productsIn, type Product } from "../data/catalog";
-import { describeDesign, designRows, isMattress, MATTRESS_SIZES, mattressSize, rulesFor, sizeExtra, sizeLabel, standardDesign, withWidth, type Design } from "../lib/custom";
+import { describeDesign, designRows, isMattress, MATTRESS_SIZES, mattressSize, rulesFor, sizeExtra, sizeLabel, standardDesign, type Design } from "../lib/custom";
 import { money } from "../lib/format";
 import { createOffer, listOffers, offerLink, removeOffer, type AdminOffer, type OfferLine } from "../lib/offers";
 import { TEXT } from "../i18n/text";
@@ -66,15 +66,6 @@ export function AdminOffers({ token }: { token: string }) {
     setMattress(MATTRESS_SIZES[0].size);
     setQuantity(1);
     setNotice("");
-  };
-
-  // Any whole length the product can be made in; an empty box keeps the current one.
-  const setExactLength = (input: HTMLInputElement) => {
-    if (!rules || !design) return;
-    const typed = Math.round(Number(input.value)) || design.width;
-    const width = Math.min(rules.width.max, Math.max(rules.width.min, typed));
-    input.value = String(width);
-    setDesign(withWidth(design, rules, width));
   };
 
   const addLine = () => {
@@ -161,13 +152,6 @@ export function AdminOffers({ token }: { token: string }) {
           </label>
           {product && rules && design && (
             <Configurator product={product} design={design} rules={rules} onChange={setDesign} onReset={() => setDesign(standardDesign(product, rules))} key={product.id} />
-          )}
-          {/* The slider moves in 10 cm steps; an agreed length between them (e.g. 265) is typed here. */}
-          {product && rules && design && rules.priceBase.width && (
-            <label>
-              {o.exactLength}
-              <input type="number" min={rules.width.min} max={rules.width.max} defaultValue={design.width} onBlur={(event) => setExactLength(event.target)} key={`${product.id}-${design.width}`} />
-            </label>
           )}
           {product && isMattress(product) && (
             <label>
