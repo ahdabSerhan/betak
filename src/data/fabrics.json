@@ -1008,13 +1008,6 @@
    "reef",
    "dallas"
   ],
-  "1916": [
-   "flamingo",
-   "rado",
-   "dream",
-   "reef",
-   "dallas"
-  ],
   "1926": [
    "flamingo",
    "rado",
@@ -1384,7 +1377,6 @@
   "1702": true,
   "1838": true,
   "1837": false,
-  "1916": true,
   "1926": true,
   "1873": true,
   "1865": true,
