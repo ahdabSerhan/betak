@@ -78,6 +78,8 @@ const CORNER_BASE = { width: 300, chaiseLength: 200 };
 const SOFA_WIDTH = { min: 180, max: 340, step: 5 };
 // Straight sofa depths the store offers; depth never changes the price.
 const SOFA_DEPTHS = [90, 95, 100, 105, 110, 115, 120];
+// Corner sofa depths, for the sofa and the chaise seat; most are described as 95 cm deep.
+const CORNER_DEPTHS = [90, 95, 100, 110];
 
 // The length in the product description ("אורך: 220 ס"מ"), which a straight sofa's listed price is for.
 function listedLength(product: Product): number | null {
@@ -151,7 +153,7 @@ export const sizeLabel = (size: string) => size.replace("x", " × ");
 // What can be changed on this product, or null when it is sold as it is (tables, rugs, mattresses).
 export function rulesFor(product: Product): DesignRules | null {
   const { type } = product;
-  if (CORNER_TYPES.includes(type)) return { shape: "corner", width: { min: 220, max: 350, step: 5 }, depths: [90, 100, 110], seats: [2, 3, 4], chaise: { min: 150, max: 250, step: 10 }, priceBase: CORNER_BASE };
+  if (CORNER_TYPES.includes(type)) return { shape: "corner", width: { min: 220, max: 350, step: 5 }, depths: CORNER_DEPTHS, seats: [2, 3, 4], chaise: { min: 150, max: 250, step: 10 }, priceBase: CORNER_BASE };
   if (SOFA_TYPES.includes(type)) {
     // Straight sofas cost more above the length in their description; without one, the size never changes the price.
     const listed = listedLength(product);
