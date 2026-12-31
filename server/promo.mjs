@@ -6,8 +6,8 @@ export const PROMO = {
     { minimum: 2500, amount: 250 },
     { minimum: 4000, amount: 500 },
   ],
-  // The sale ends at midnight Israel time at the end of December 31, 2026.
-  endsAt: "2027-01-01T00:00:00+02:00",
+  // The year-end sale is over: the owner took it off on the evening of December 31, 2026. A later end date turns it back on.
+  endsAt: "2026-12-31T23:00:00+02:00",
 };
 
 // The steps from the highest minimum down, so the best one the cart reaches is found first.
